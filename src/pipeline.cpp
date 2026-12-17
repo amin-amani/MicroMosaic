@@ -45,7 +45,11 @@ Session analyze(const Options& o) {
   for (int i = 0; i < n; ++i)
     for (int j = i + 1; j < n; ++j) {
       if (s.macros[i].mapLocalized && s.macros[j].mapLocalized &&
-          std::hypot(foot[i].c.x - foot[j].c.x, foot[i].c.y - foot[j].c.y) > 1.25 * (foot[i].r + foot[j].r)) { s.pairsSkippedByMap++; continue; }
+          std::hypot(foot[i].c.x - foot[j].c.x, foot[i].c.y - foot[j].c.y) > 1.25 * (foot[i].r + foot[j].r)) {
+        s.pairsSkippedByMap++;
+        s.skipped.push_back({i, j, std::hypot(foot[i].c.x - foot[j].c.x, foot[i].c.y - foot[j].c.y), 1.25 * (foot[i].r + foot[j].r)});
+        continue;
+      }
       cand.emplace_back(i, j);
     }
   logv(o, "matching " + std::to_string(cand.size()) + " candidate pairs (" + std::to_string(s.pairsSkippedByMap) + " skipped by map)");

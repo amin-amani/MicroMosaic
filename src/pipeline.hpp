@@ -4,12 +4,15 @@
 
 namespace pcb {
 
+struct SkippedPair { int a, b; double centreDistance, limit; };  // pairs not matched because of the map prefilter
+
 struct Session {
   Options opts;
   MapData map;
   std::vector<MacroInfo> macros;
   std::vector<PairResult> pairs;
   size_t pairsSkippedByMap = 0;
+  std::vector<SkippedPair> skipped;
   AlignResult align;
   std::vector<CompPlacement> compMap;
   double baseBytes = 0, largestSrcBytes = 0;

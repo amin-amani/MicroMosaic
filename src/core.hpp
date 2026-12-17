@@ -41,6 +41,21 @@ struct PairResult {
   std::vector<cv::Point2f> ptsA, ptsB;  // subsampled inliers (original px)
   double alignRms = -1;     // residual after global adjustment (mosaic px)
   std::string loopStatus;   // loop_verified | bridge_unverified | ""
+  // --- diagnostics only (never used for decisions) ---
+  int rawFw = 0, rawBw = 0;      // ratio-test matches a->b and b->a before the mutual check
+  bool hasModel = false;         // RANSAC produced a similarity model
+  double dOverlap = 0, dSpread = 0;  // overlap fraction / inlier spread, computed whenever hasModel
+  int secondInliers = -1;        // inliers of the 2nd model in the ambiguity test (-1 = test not run)
+  double workScale = 1;          // min work scale of the two images (rms * workScale = rms in work px)
+  std::string detail;            // exact numbers behind the rejection reason
+};
+
+// Optional raw data of one pair for diagnostic images.
+struct PairDebug {
+  std::vector<cv::Point2f> pa, pb;  // mutual matches (original px of a / b)
+  std::vector<char> inl;            // RANSAC inlier mask (empty if no model)
+  bool hasModel = false;
+  Aff T = identity();
 };
 
 struct SimFit {
@@ -57,7 +72,7 @@ std::vector<std::string> listImages(const std::string& dir);
 MapData loadMap(const Options& o);
 void analyzeMacro(MacroInfo& m, const MapData& map, const Options& o);
 SimFit ransacSimilarity(const std::vector<cv::Point2f>& src, const std::vector<cv::Point2f>& dst, double thr, double refineThr);
-PairResult matchPair(const MacroInfo& A, const MacroInfo& B, int ia, int ib, const Options& o);
+PairResult matchPair(const MacroInfo& A, const MacroInfo& B, int ia, int ib, const Options& o, PairDebug* dbg = nullptr);
 
 // align.cpp
 struct AlignResult {
