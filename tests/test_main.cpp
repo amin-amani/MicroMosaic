@@ -1,5 +1,6 @@
 // CTest cases. Everything runs on synthetic data generated here (no real photos, no downloads).
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -280,6 +281,32 @@ static int test_memory_limits() {
   return 0;
 }
 
+static int test_pair_diagnostics() {
+  Dataset d = makeDataset("diag");
+  Options o = baseOpts(d, "diag");
+  Session s = analyze(o);
+  DiagnosticsResult r = writePairDiagnostics(s, o.outputDir);
+  CHECK(fs::exists(r.jsonPath) && fs::exists(r.matrixPath) && fs::exists(r.contactPath));
+  std::ifstream in(r.jsonPath);
+  std::string txt((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  size_t cnt = 0;
+  for (size_t p = txt.find("\"name_a\""); p != std::string::npos; p = txt.find("\"name_a\"", p + 1)) ++cnt;
+  CHECK(cnt == 10);  // 5 images -> 10 possible pairs, every one is listed
+  CHECK(txt.find("\"reason_code\"") != std::string::npos && txt.find("\"overlap_percent\"") != std::string::npos);
+  CHECK(s.pairs.size() + s.skipped.size() == 10);  // every pair is either examined or has a recorded skip reason
+  cv::Mat m = cv::imread(r.matrixPath);
+  CHECK(!m.empty() && m.cols > 5 * 40);
+  // accepted pairs of the normal pipeline appear as accepted in the diagnostics
+  int acc = 0;
+  for (auto& p : s.pairs) acc += p.accepted;
+  CHECK(acc >= 4);
+  size_t nacc = 0;
+  for (size_t p = txt.find("\"status\": \"accepted\""); p != std::string::npos; p = txt.find("\"status\": \"accepted\"", p + 1)) ++nacc;
+  CHECK(int(nacc) == acc);
+  fs::remove_all(d.root);
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string t = argc > 1 ? argv[1] : "all";
   try {
@@ -288,6 +315,7 @@ int main(int argc, char** argv) {
     if (t == "alignment_roi" || t == "all") rc |= test_alignment_roi();
     if (t == "tiles_vs_single" || t == "all") rc |= test_tiles_vs_single();
     if (t == "memory_limits" || t == "all") rc |= test_memory_limits();
+    if (t == "pair_diagnostics" || t == "all") rc |= test_pair_diagnostics();
     std::cout << (rc ? "FAILED" : "PASSED") << " (" << t << ")\n";
     return rc;
   } catch (const std::exception& e) {
