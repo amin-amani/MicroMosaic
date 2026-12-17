@@ -48,6 +48,9 @@ class JsonWriter {
   JsonWriter& value(bool v) { sep(); os_ << (v ? "true" : "false"); return *this; }
   JsonWriter& value(const std::string& v) { sep(); os_ << quote(v); return *this; }
   JsonWriter& value(const char* v) { return value(std::string(v)); }
+  JsonWriter& null() { sep(); os_ << "null"; return *this; }
+  // number or null when the quantity could not be computed
+  JsonWriter& opt(const std::string& k, bool has, double v) { key(k); return has ? value(v) : null(); }
   JsonWriter& numbers(const std::vector<double>& v) {
     sep(); os_ << "[";
     for (size_t i = 0; i < v.size(); ++i) os_ << (i ? ", " : "") << num(v[i]);

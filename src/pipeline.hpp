@@ -39,6 +39,14 @@ struct RunResult {
   }
 };
 
+struct DiagnosticsResult {
+  std::string jsonPath, matrixPath, contactPath;
+  std::vector<std::string> correspondencePaths;
+  std::vector<std::pair<std::string, int>> reasonCounts;  // status/reason code -> number of pairs
+};
+// Writes pair_diagnostics.json, pair_matrix.png, contact_sheet.jpg and correspondence images (analysis only, no rendering).
+DiagnosticsResult writePairDiagnostics(const Session& s, const std::string& outDir);
+
 Session analyze(const Options& o);                       // features, matching, global adjustment, map registration
 RunResult produce(Session& s, const Options& o);        // placement, rendering, files, report
 RunResult run(const Options& o);

@@ -23,6 +23,8 @@ Optional:
   --max-features N      SIFT features per macro (default 4000)
   --blend-width PX      width of the soft transition at seams, output px (default 16)
   --hard-seam-px PX     alignment RMS above which one source is chosen in an overlap (default 1.5)
+  --pair-diagnostics    analysis only: write pair_diagnostics.json, pair_matrix.png, contact_sheet.jpg and
+                        correspondence images for the most promising rejected pairs (no rendering)
   --verbose
 Exit codes: 0 ok, 2 usage/input error, 3 memory limit, 1 internal error.
 )";
@@ -30,6 +32,7 @@ Exit codes: 0 ok, 2 usage/input error, 3 memory limit, 1 internal error.
 
 int main(int argc, char** argv) {
   pcb::Options o;
+  bool diag = false;
   try {
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
@@ -60,11 +63,19 @@ int main(int argc, char** argv) {
       else if (a == "--blend-width") o.blendWidth = std::stod(next());
       else if (a == "--hard-seam-px") o.hardSeamPx = std::stod(next());
       else if (a == "--verbose") o.verbose = true;
+      else if (a == "--pair-diagnostics") diag = true;
       else throw pcb::UserError("unknown argument: " + a);
     }
     if (o.macroDir.empty() || o.mapPath.empty()) { usage(); throw pcb::UserError("--map and --macros are required"); }
     if (o.scale <= 0) throw pcb::UserError("--scale must be > 0");
     if (o.model != "auto" && o.model != "similarity" && o.model != "affine") throw pcb::UserError("--model must be auto, similarity or affine");
+    if (diag) {
+      pcb::Session s = pcb::analyze(o);
+      auto d = pcb::writePairDiagnostics(s, o.outputDir);
+      std::cout << "pair diagnostics: " << d.jsonPath << "\n";
+      for (auto& rc : d.reasonCounts) std::cout << "  " << rc.first << ": " << rc.second << "\n";
+      return 0;
+    }
     auto r = pcb::run(o);
     std::cout << "mode=" << r.mode << " size=" << r.width << "x" << r.height << " coverage=" << r.coveragePercent
               << "% report=" << r.reportPath << "\n";
