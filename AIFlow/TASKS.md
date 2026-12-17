@@ -1,11 +1,31 @@
 # Tasks
 
-## MM-002 — Add AIFlow bootstrap
+## MM-003 — Repository architecture review
 Status: Review
-Acceptance: Prepend the supplied bootstrap to AGENTS.md without modifying the existing rules.
+Scope: Review architecture, maintainability, testing,
+data handling and AIFlow consistency.
+Non-goals: Algorithm changes or implementation changes.
+Acceptance criteria:
+- Identify architectural strengths and weaknesses.
+- Identify technical risks.
+- Recommend prioritized improvements.
+- Preserve baseline implementation.
+Checks: Static review and Git baseline comparison.
+
+## MM-002 — Add AIFlow bootstrap
+Status: Done
+Acceptance: Prepend the supplied bootstrap to AGENTS.md
+without modifying the existing rules.
 
 ## MM-001 — English README
-Status: Review (snapshot; confirm locally)
-Acceptance: English prose; preserve CLI flags, executable examples, links and behavior. No source edits.
+Status: Review
+Acceptance: English prose; preserve CLI flags,
+executable examples, links and behavior.
+Note: English README not verified on main.
 
-Add approved tasks with unique IDs using templates/task.md. Keep one active task. Roadmap: ../DEVELOPMENT.md.
+---
+
+Add approved tasks with unique IDs using templates/task.md.
+Keep one active task.
+Roadmap: ../DEVELOPMENT.md.
+
