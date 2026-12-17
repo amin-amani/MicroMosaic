@@ -1,0 +1,32 @@
+# ------------------------------------------------------------
+# Conventional Commit Template
+# ------------------------------------------------------------
+#<type>(<scope>): <short summary> 
+# type: feat | fix | docs | style | refactor | test | chore | perf
+# scope: optional, e.g. component, module, file name
+# short summary: a concise description (imperative mood)
+#
+# Example:
+# feat(auth): implement JWT token refresh
+# feat: implement JWT token refresh 
+
+
+
+
+# Mention related issue or ticket explicitly
+Issue: #<issue-id>
+
+Description:
+# Explain what changed and why this commit is needed
+
+Changes:
+# - List key modifications
+# - Use short, descriptive bullet points
+# - Optional but recommended for clarity
+
+BREAKING CHANGE:
+# Describe breaking changes if any (optional)
+
+Refs:
+# Add references to PRs or additional issues (optional)
+
