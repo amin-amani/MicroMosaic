@@ -1,0 +1,8 @@
+services:
+  pcb-mosaic:
+    build: .
+    image: pcb-mosaic:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - ${INPUT_DIR:-./input}:/data/input:ro      # read-only: input/map.jpg + input/macros/*.jpg
+      - ${OUTPUT_DIR:-./output}:/data/output      # writable
