@@ -1,6 +1,9 @@
 # MicroMosaic | checkpoint
-Snapshot only: docs/english-readme @ c98c457, main @ eb64487 (archived bundle). Verify against the owner's checkout before continuing.
 
-MM-001: English README committed in that snapshot. Remote status unknown. No verified test results here. No algorithm changes requested.
+MM-002 — Review. Base: main @ dd8c7ca. Prepared on docs/aiflow-bootstrap, not committed or pushed by the agent. Check current Git state before applying the patch again.
 
-Next: check whether the translation is already present, then review CLI flags, commands and links against the original. Do not duplicate the commit.
+MM-002.patch prepends the supplied bootstrap to AGENTS.md and updates AIFlow/TASKS.md and this note. Existing rules retained. MM-001 remains unverified on this checkout.
+
+Before/after: CMake unavailable; C++ tests and numerical comparison with v0.1.0 not run. Documentation only.
+
+Next: owner reviews the diff and commits if approved.

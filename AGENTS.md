@@ -1,3 +1,38 @@
+## AIFlow Bootstrap
+
+This repository is the persistent memory of the project.
+
+All AI agents must initialize their working context
+from the repository before performing any task.
+
+### Required reading order
+
+1. AGENTS.md
+2. AIFlow/WORKFLOW.md
+3. AIFlow/HANDOFF.md
+4. AIFlow/TASKS.md
+5. Relevant sections of DEVELOPMENT.md
+
+### Repository access
+
+- The repository URL is sufficient when repository
+  access is available.
+- Use the requested branch or the default branch.
+- Verify the current commit and working tree.
+- Do not assume previous conversation history.
+- Do not rely on model-specific memory.
+- Do not request a context archive unless necessary.
+- If access is unavailable, report the limitation
+  and request the minimum required files.
+
+### Delivery
+
+- Update task status and project handoff.
+- Provide a reviewable Git patch.
+- Generate a commit message using commit_template.txt.
+- Report actual test results.
+- Never commit, push, or merge without authorization.
+
 # AGENTS.md - model-independent rules for working on this project
 
 Project: `pcb-mosaic` (C++17, OpenCV 4, CMake). Stitches overlapping macro photos of one side of a PCB into one
