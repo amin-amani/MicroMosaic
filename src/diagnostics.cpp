@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <stdexcept>
+#include <system_error>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include "json.hpp"
@@ -77,10 +79,37 @@ void putOutlined(cv::Mat& img, const std::string& t, cv::Point p, double sc, cv:
   cv::putText(img, t, p, cv::FONT_HERSHEY_SIMPLEX, sc, col, th, cv::LINE_AA);
 }
 
+// Output helpers: every write is checked, a failure is reported as an exception (same convention as pipeline.cpp:
+// std::runtime_error("cannot write <file>")), and nothing claims success for a file that was not written.
+void writeImageChecked(const std::string& path, const cv::Mat& img, const std::vector<int>& params = {}) {
+  bool ok = false;
+  try { ok = cv::imwrite(path, img, params); }
+  catch (const cv::Exception& e) { throw std::runtime_error("cannot write " + path + ": " + e.what()); }
+  if (!ok) throw std::runtime_error("cannot write " + path);
+}
+
+void writeTextChecked(const std::string& path, const std::string& text) {
+  std::ofstream f(path, std::ios::binary | std::ios::trunc);
+  if (!f) throw std::runtime_error("cannot open " + path + " for writing");
+  f << text;
+  f.flush();
+  f.close();
+  if (f.fail()) {
+    std::error_code ec;
+    fs::remove(path, ec);  // do not leave a truncated JSON behind
+    throw std::runtime_error("cannot write " + path);
+  }
+}
+
 }  // namespace
 
 DiagnosticsResult writePairDiagnostics(const Session& s, const std::string& outDir) {
-  fs::create_directories(outDir);
+  {
+    std::error_code ec;
+    fs::create_directories(outDir, ec);
+    if (ec || !fs::is_directory(outDir))
+      throw std::runtime_error("cannot create output directory " + outDir + (ec ? ": " + ec.message() : ""));
+  }
   const auto& M = s.macros;
   const int n = int(M.size());
   std::map<std::pair<int, int>, const PairResult*> examined;
@@ -171,7 +200,7 @@ DiagnosticsResult writePairDiagnostics(const Session& s, const std::string& outD
     putOutlined(canvas, "#" + std::to_string(w->a) + " " + M[w->a].name + "   (top)   vs   #" + std::to_string(w->b) + " " + M[w->b].name + "   (bottom)", cv::Point(10, 24), 0.6, cv::Scalar(255, 255, 255), 1);
     putOutlined(canvas, w->code + ": " + fmt("%.0f mutual, %.0f inliers (green), outliers red; overlap %.0f%%, spread %.1f%%; yellow = model outline of bottom image on top", r.matches, r.inliers, 100 * r.dOverlap, 100 * r.dSpread), cv::Point(10, 56), 0.5, cv::Scalar(0, 215, 245), 1);
     std::string path = (fs::path(outDir) / ("correspondences_" + std::to_string(w->a) + "_" + std::to_string(w->b) + ".jpg")).string();
-    cv::imwrite(path, canvas, {cv::IMWRITE_JPEG_QUALITY, 88});
+    writeImageChecked(path, canvas, {cv::IMWRITE_JPEG_QUALITY, 88});
     R.correspondencePaths.push_back(path);
   }
 
@@ -203,7 +232,7 @@ DiagnosticsResult writePairDiagnostics(const Session& s, const std::string& outD
       cv::putText(img, std::string(names[k]) + ": " + std::to_string(cntStatus[keys[k]]), cv::Point(left + 22, y), cv::FONT_HERSHEY_SIMPLEX, 0.45, cv::Scalar(0, 0, 0), 1, cv::LINE_AA);
     }
     R.matrixPath = (fs::path(outDir) / "pair_matrix.png").string();
-    cv::imwrite(R.matrixPath, img);
+    writeImageChecked(R.matrixPath, img);
   }
 
   // ---------------- contact sheet
@@ -226,7 +255,7 @@ DiagnosticsResult writePairDiagnostics(const Session& s, const std::string& outD
       cv::putText(sheet, M[i].name + (M[i].mapLocalized ? "  [map ok]" : "  [no map match]"), cv::Point(x + 6, y + ch + 21), cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(235, 235, 235), 1, cv::LINE_AA);
     }
     R.contactPath = (fs::path(outDir) / "contact_sheet.jpg").string();
-    cv::imwrite(R.contactPath, sheet, {cv::IMWRITE_JPEG_QUALITY, 90});
+    writeImageChecked(R.contactPath, sheet, {cv::IMWRITE_JPEG_QUALITY, 90});
   }
 
   // ---------------- JSON
@@ -286,7 +315,7 @@ DiagnosticsResult writePairDiagnostics(const Session& s, const std::string& outD
   j.endArray();
   j.endObject();
   R.jsonPath = (fs::path(outDir) / "pair_diagnostics.json").string();
-  std::ofstream(R.jsonPath) << j.str();
+  writeTextChecked(R.jsonPath, j.str());  // written last: a JSON file never references images that failed to be written
   return R;
 }
 
