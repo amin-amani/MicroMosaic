@@ -14,6 +14,7 @@ add_library(pcbmosaic STATIC
   src/analysis.cpp
   src/align.cpp
   src/render.cpp
+  src/diagnostics.cpp
   src/pipeline.cpp)
 target_include_directories(pcbmosaic PUBLIC src ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(pcbmosaic PUBLIC ${OpenCV_LIBS})
@@ -30,7 +31,7 @@ if(PCB_BUILD_TESTS)
   enable_testing()
   add_executable(pcb_tests tests/test_main.cpp)
   target_link_libraries(pcb_tests PRIVATE pcbmosaic)
-  foreach(t unit_math alignment_roi tiles_vs_single memory_limits)
+  foreach(t unit_math alignment_roi tiles_vs_single memory_limits pair_diagnostics pair_diagnostics_accounting pair_diagnostics_errors pair_diagnostics_preservation)
     add_test(NAME ${t} COMMAND pcb_tests ${t})
     set_tests_properties(${t} PROPERTIES TIMEOUT 900)
   endforeach()

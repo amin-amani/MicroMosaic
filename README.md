@@ -49,6 +49,7 @@ ctest --test-dir build --output-on-failure      # تست‌ها داده مصن�
 | `--max-memory-mb`, `--tile-size`, `--tile-margin` | سقف حافظه (پیش‌فرض ۴۰۹۶)، اندازهٔ کاشی (۱۰۲۴)، حاشیهٔ رندر اضافی (۱۶) |
 | `--model auto\|similarity\|affine` | مدل هم‌ترازی سراسری |
 | `--work-size`, `--max-features` | وضوح و تعداد ویژگی‌ها برای تشخیص (فقط تشخیص؛ رندر از اصل فایل است) |
+| `--pair-diagnostics` | فقط تحلیل: `pair_diagnostics.json`، `pair_matrix.png`، `contact_sheet.jpg` و تصاویر نقاط متناظر برای حداکثر ۵ جفت ردشدهٔ امیدبخش (بدون رندر؛ خطای نوشتن = کد خروج ۱) |
 | `--blend-width`, `--hard-seam-px` | عرض محو شدن درز؛ آستانهٔ انتخاب منبع واحد |
 
 کد خروج: ۰ موفق، ۲ خطای ورودی/ROI غیرقابل‌اعتماد، ۳ سقف حافظه، ۱ خطای داخلی.
