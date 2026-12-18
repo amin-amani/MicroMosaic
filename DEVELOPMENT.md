@@ -15,6 +15,7 @@
 | `src/align.cpp` | تنظیم سراسری خطی، حذف یال‌های ناسازگار حلقه، انتخاب similarity/affine، اجماع گروه با نقشه، `buildPlacement` |
 | `src/render.cpp` | بهرهٔ روشنایی، درز سخت، `renderRegion` (مشترک بین single/tiles/ROI)، `planOutput` (حافظه) |
 | `src/pipeline.cpp` | `analyze`/`produce`/`run`، manifest، report.json، تصویر تشخیصی، `assembleFromManifest` |
+| `src/diagnostics.cpp` | تشخیص تطبیق جفت‌ها (فقط‌خواندنی): `pair_diagnostics.json`، `pair_matrix.png`، `contact_sheet.jpg`، تصاویر نقاط متناظر؛ با `--pair-diagnostics` (فقط تحلیل، بدون رندر) |
 | `src/main.cpp` | CLI و کدهای خروج (۰ موفق، ۲ ورودی، ۳ حافظه، ۱ داخلی) |
 | `tests/test_main.cpp` | تست‌های CTest با دادهٔ مصنوعی |
 
@@ -42,7 +43,7 @@
 
 ## ۴. نتایج baseline (`v0.1.0`)
 
-**CTest: ۴ از ۴ پاس** (حدود ۲۰ ثانیه).
+**CTest: ۴ از ۴ پاس** در `v0.1.0` (حدود ۲۰ ثانیه)؛ در branch تشخیص ۵ از ۵ با `pair_diagnostics`.
 
 | تست | نتیجه |
 |---|---|
@@ -55,6 +56,29 @@
 - ۱۶ جفت پذیرفته از ۱۱۸، ۵ گروه، فقط گروه ۸تایی روی نقشه جایابی و رندر شد؛ خروجی 1979×1748 با پوشش حدود ۹۱٪؛ بقیه `placed:false`.
 - افزایش `--work-size 2560 --max-features 10000` بهبودی نداد.
 - کیفیت بصری درز و دقت هم‌ترازی روی داده واقعی اندازه‌گیری **نشده**؛ فقط آمار جفت‌ها و تصویر تشخیصی هست. این نتیجه پایهٔ مقایسهٔ تغییرات بعدی است.
+
+## ۴-ب. تشخیص تطبیق جفت‌ها (branch `feature/pair-diagnostics`)
+
+اجرا: `pcb-mosaic --map M --macros DIR --output OUT --pair-diagnostics`. الگوریتم و آستانه‌ها بدون تغییرند؛ با اجرای پیش‌فرض، `report.json` و `mosaic.png` روی عکس‌های واقعی بایت‌به‌بایت با baseline یکسان است.
+
+نتیجه روی ۱۶ ماکرو واقعی (۱۲۰ جفت ممکن؛ ۱۱۸ بررسی‌شده و ۲ جفت با پیش‌فیلتر نقشه رد شده‌اند):
+
+| علت | تعداد | میانهٔ inlier |
+|---|---|---|
+| accepted | 16 | 82.5 |
+| rotation_out_of_range | 35 | 4 |
+| scale_out_of_range | 34 | 4 |
+| too_few_inliers | 26 | 6.5 |
+| inliers_poorly_spread | 4 | 21.5 |
+| low_inlier_ratio | 2 | 19.5 |
+| skipped_by_map_prefilter (بررسی‌نشده) | 2 | 5 (اجرای تشخیصی: scale_out_of_range) |
+| ransac_failed | 1 | - |
+| ambiguous_repetitive_pattern / loop_inconsistent | 0 | - |
+
+- ۹۵ از ۱۰۴ جفت غیرپذیرفته حداکثر ۱۶ inlier دارند (سطح نویز؛ احتمالاً جفت‌های بدون هم‌پوشانی).
+- فقط ۷ جفت ردشده خوشهٔ معنادار (۱۹–۲۵ inlier) دارند. از این‌ها، جفت 7-14 (۲۵ inlier، پراکندگی ۰٫۱۹۹ در برابر آستانهٔ ۰٫۲) بصری درست به نظر می‌رسد؛ 6-15 محتمل است (ردیف مقاومت‌های هم‌شکل)؛ 9-10 تطبیق غلط بین دو هدر ۴پین مشابه است.
+- پیش‌فیلتر نقشه درست عمل کرد: هر دو جفت حذف‌شده در اجرای تشخیصی هم رد می‌شوند.
+- فقط ۴ از ۱۶ ماکرو مستقیم روی نقشه جایابی شده‌اند (۱، ۳، ۷، ۱۱).
 
 ## ۵. اجرای تست‌ها
 
