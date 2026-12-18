@@ -1,5 +1,16 @@
 # Tasks
 
+## MM-004 — Pair diagnostics
+Status: Review
+Scope: Review the published feature/pair-diagnostics branch (073e8ea).
+Non-goals: Algorithm or threshold changes, merge into main.
+Acceptance criteria:
+- Account for accepted, rejected and skipped pairs.
+- Preserve default matching decisions and rendering.
+- Verify output error handling and documentation accuracy.
+Checks: Compare main and feature synthetic tests; verify JSON counts.
+Feature 5/5 previously reported; independent rerun pending.
+
 ## MM-003 — Repository architecture review
 Status: Review
 Scope: Review architecture, maintainability, testing,
