@@ -21,11 +21,20 @@ def context():
     return '\n\n'.join(parts)+'\n'
 
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('command', choices=['status','context','export','verify'])
+p.add_argument('command', choices=['status','context','export','verify','check-patch','validate'])
+p.add_argument('delivery', nargs='?', help='Path to a patch or delivery ZIP')
 p.add_argument('--full', action='store_true', help='Include a verified Git bundle of ALL refs; sensitive!')
 a = p.parse_args()
 if a.full and a.command != 'export': p.error('--full requires export')
 if Path(git('rev-parse','--show-toplevel')).resolve() != root: p.error('Place AIFlow/ in the repository root')
+if a.command in ('check-patch', 'validate'):
+    if not a.delivery: p.error('Supply a patch or ZIP file')
+    import sys
+    sys.dont_write_bytecode = True
+    from delivery import validate
+    validate(root, Path(a.delivery), a.command == 'validate')
+    raise SystemExit(0)
+if a.delivery: p.error('Unexpected file argument')
 if a.command == 'status':
     print(git('status','-sb'), git('log','-1','--oneline'), (flow/'HANDOFF.md').read_text(), sep='\n')
 elif a.command == 'verify':

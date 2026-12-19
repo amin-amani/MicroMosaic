@@ -1,60 +1,28 @@
 # MicroMosaic | Project Checkpoint
 
-## Current State
+Task / status: MM-005 — Review; proposed delivery, not an integration record.
+Branch / HEAD: feature/aiflow-delivery-ci based on main at 2a20853.
 
-- Branch: main
-- Baseline: v0.1.0
-- Last task: MM-004
-- Status: Review
-- Active implementation: None
+## Applied vs proposed changes
 
-## Completed Work
+- main includes CI (PR #1) and MM-004 pair diagnostics (PR #2).
+- MM-005 proposes local ZIP/patch preflight and CI checks on delivery fixtures
+  and PR diffs. No pipeline, rendering, threshold or CTest changes.
+- Pending files: .github/workflows/ci.yml, AIFlow/bin/{aiflow,delivery.py},
+  tests/test_delivery.py and AIFlow/{WORKFLOW,TASKS,HANDOFF}.md.
 
-- Initial PCB mosaicing pipeline.
-- Development documentation.
-- Model-independent agent instructions.
-- AIFlow workflow and context management.
-- AIFlow bootstrap integration.
-- Repository architecture review.
+## Decisions / blockers
 
-## Technical State
+- Keep private ZIPs, board data, generated files and credentials out of Git.
+- A PR diff cannot prove which ZIP it came from. Review local preflight,
+  protected files and test results before approving any merge.
+- MM-001 and MM-003 remain in review. Keep the v0.1.0 tag unchanged.
 
-- Implementation on main unchanged from v0.1.0.
-- MM-004: Implemented and published on feature/pair-diagnostics
-  at 073e8ea; review pending, not merged. The branch predates AIFlow.
-- No algorithm modifications.
-- Synthetic baseline: 4/4 tests passed historically.
-- Latest review environment lacked CMake.
-- Latest numerical validation was not performed.
+## Tests before / after / baseline
 
-## Review Findings
+- Before: no local validate command; Starter reference tests passed (7 cases).
+- After: 18 local delivery cases passed. No CMake/CTest toolchain here;
+  the eight project tests and hosted AIFlow job need CI confirmation.
+- v0.1.0 predates MM-004. MM-005 changes no application sources.
 
-- Repository visibility requires owner confirmation.
-- Git ignore rules require additional coverage.
-- Automated CI is not configured.
-- Output write failures require explicit handling.
-- Skipped image pairs lack individual diagnostics on main.
-- AIFlow checkpoint synchronization needs improvement.
-
-## Pending Tasks
-
-- MM-004: Review and validate pair diagnostics before integration.
-- MM-001: English README requires verification.
-- MM-003: Owner review of architecture findings.
-
-## Recommended Next Action
-
-Review MM-004 against main, verify diagnostic output and run
-synthetic tests before considering integration. Keep CI as follow-up.
-
-Await owner approval before implementation.
-
-## Session Resume
-
-1. Read AGENTS.md.
-2. Follow AIFlow/WORKFLOW.md.
-3. Inspect actual Git HEAD and working tree.
-4. Reconcile repository state with this checkpoint.
-5. Read AIFlow/TASKS.md.
-6. Continue only explicitly approved work.
-
+Next action: Review the patch, run CI on a PR and inspect both jobs.

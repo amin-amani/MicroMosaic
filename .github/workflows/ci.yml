@@ -8,6 +8,32 @@ on:
 permissions:
   contents: read
 jobs:
+  aiflow-delivery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Test AIFlow ZIP and patch validation
+        run: python3 tests/test_delivery.py
+      - name: Check proposed merge against the PR base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD^1)" = "$BASE"
+          git diff --binary --no-renames --no-ext-diff --no-textconv "$BASE" HEAD > "$RUNNER_TEMP/pr.patch"
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          python3 -IB - "$RUNNER_TEMP/base" "$RUNNER_TEMP/pr.patch" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'AIFlow/bin')
+          from delivery import validate
+          validate(Path(sys.argv[1]), Path(sys.argv[2]), False)
+          PY
   build-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

@@ -1,15 +1,22 @@
 # Tasks
 
-## MM-004 — Pair diagnostics
+## MM-005 — Validate AI deliveries locally and in CI
 Status: Review
-Scope: Review the published feature/pair-diagnostics branch (073e8ea).
-Non-goals: Algorithm or threshold changes, merge into main.
+Scope: Add MicroMosaic ZIP and patch preflight plus a separate CI job.
+Acceptance: Reject invalid deliveries; check PR changes relative to the base;
+preserve existing CLI commands, synthetic tests and product code.
+Checks: Offline delivery fixtures, clean-base patch check and GitHub CI.
+
+## MM-004 — Pair diagnostics
+Status: Merged (PR #2, 2a20853; feature tip 259c6c0)
+Scope: Pair diagnostics and output hardening.
+Non-goals: Algorithm or threshold changes.
 Acceptance criteria:
 - Account for accepted, rejected and skipped pairs.
 - Preserve default matching decisions and rendering.
 - Verify output error handling and documentation accuracy.
 Checks: Compare main and feature synthetic tests; verify JSON counts.
-Feature 5/5 previously reported; independent rerun pending.
+Prior hardened feature report: 8/8. Merged-tree CTest not reconfirmed here.
 
 ## MM-003 — Repository architecture review
 Status: Review
