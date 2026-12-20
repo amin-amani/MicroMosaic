@@ -1,28 +1,21 @@
 # MicroMosaic | Project Checkpoint
 
-Task / status: MM-005 — Review; proposed delivery, not an integration record.
-Branch / HEAD: feature/aiflow-delivery-ci based on main at 2a20853.
+Task / status: MM-006 — Review (documentation only).
+Branch / HEAD: docs/mosaic-checkpoint based on main at 95a7c62. Verify current HEAD on resume.
 
-## Applied vs proposed changes
+## Published vs proposed
 
-- main includes CI (PR #1) and MM-004 pair diagnostics (PR #2).
-- MM-005 proposes local ZIP/patch preflight and CI checks on delivery fixtures
-  and PR diffs. No pipeline, rendering, threshold or CTest changes.
-- Pending files: .github/workflows/ci.yml, AIFlow/bin/{aiflow,delivery.py},
-  tests/test_delivery.py and AIFlow/{WORKFLOW,TASKS,HANDOFF}.md.
+- MM-004 pair diagnostics merged via PR #2 (2a20853). MM-005 delivery validation shipped on main (95a7c62).
+- MM-006 updates only AIFlow/TASKS.md and AIFlow/HANDOFF.md. No tool upgrade required.
+- MM-001 and MM-003 remain in review. Leave v0.1.0 unchanged.
 
-## Decisions / blockers
+## Tests and product baseline
 
-- Keep private ZIPs, board data, generated files and credentials out of Git.
-- A PR diff cannot prove which ZIP it came from. Review local preflight,
-  protected files and test results before approving any merge.
-- MM-001 and MM-003 remain in review. Keep the v0.1.0 tag unchanged.
+- GitHub Actions run 50541925178 passed build-test and aiflow-delivery on 95a7c62. See the MM-006 delivery report for local checks.
+- DEVELOPMENT.md sections 4 and 4-b document the v0.1.0 baseline and prior real-board MM-004 comparisons, not a new run on main. Windows and a fresh real-board run on main remain unverified here.
 
-## Tests before / after / baseline
+## Decisions and next action
 
-- Before: no local validate command; Starter reference tests passed (7 cases).
-- After: 18 local delivery cases passed. No CMake/CTest toolchain here;
-  the eight project tests and hosted AIFlow job need CI confirmation.
-- v0.1.0 predates MM-004. MM-005 changes no application sources.
-
-Next action: Review the patch, run CI on a PR and inspect both jobs.
+- Focus on why only one of five groups was placed. Keep PCB data and diagnostic output out of Git.
+- Do not change matching, RANSAC, alignment, rendering or the 0.2 spread threshold. Do not promote rejected pairs or implement geometric cycle analysis.
+- Proposed, pending owner approval: inspect group membership, map anchors and rejected cross-group pairs in existing reports before considering group-level localization (DEVELOPMENT.md section 6).
