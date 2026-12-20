@@ -1,7 +1,17 @@
 # Tasks
 
-## MM-007 — Analyze disconnected groups
+## MM-008 — Independent overlap verification
 Status: Review
+Scope: Analysis only. Explain why G0 and G2 were not placed; independently verify the G1/G4 candidates
+6-14, 6-15, 7-14 and 7-15 with 9-10 as a suspected false match; recommend the safest next improvement.
+Non-goals: Any change to matching, RANSAC, thresholds (spread stays 0.2), alignment or rendering; promoting
+rejected pairs; geometric cycle analysis as product code; committing photos or diagnostic outputs.
+Acceptance: Findings documented with measurements and limits; all decisions preserved; evidence kept outside Git.
+Checks: Baseline CTest 8/8 and delivery tests on main 56c08bc; real-data rerun of main on 16 photos plus map;
+offline loop-closure, bootstrap, map-chain, photometric and landmark checks. See DEVELOPMENT.md section 4-d.
+
+## MM-007 — Analyze disconnected groups
+Status: Done (PR #4, merge 56c08bc, merged 2026-12-20; CI run 50664306227 on main passed: build-test, aiflow-delivery)
 Scope: Reconstruct groups and map support from archived MM-004 evidence only.
 Acceptance: Separate internal from cross-group rejections, identify a test target and preserve all decisions.
 Checks: Pair inventory, independent component reconstruction, map flags and delivery tests. See DEVELOPMENT.md section 4-c.
