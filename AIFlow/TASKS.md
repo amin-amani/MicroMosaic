@@ -1,7 +1,13 @@
 # Tasks
 
-## MM-005 — Validate AI deliveries locally and in CI
+## MM-006 — Reconcile the MicroMosaic checkpoint
 Status: Review
+Scope: Documentation only. Record the published MM-005 and restore product context.
+Acceptance: Match main and CI evidence without changing tools or product code.
+Checks: Verify run 50541925178, delivery tests and patch scope.
+
+## MM-005 — Validate AI deliveries locally and in CI
+Status: Done (published on main at 95a7c62; CI run 50541925178 passed)
 Scope: Add MicroMosaic ZIP and patch preflight plus a separate CI job.
 Acceptance: Reject invalid deliveries; check PR changes relative to the base;
 preserve existing CLI commands, synthetic tests and product code.
@@ -16,7 +22,7 @@ Acceptance criteria:
 - Preserve default matching decisions and rendering.
 - Verify output error handling and documentation accuracy.
 Checks: Compare main and feature synthetic tests; verify JSON counts.
-Prior hardened feature report: 8/8. Merged-tree CTest not reconfirmed here.
+Prior hardened feature report: 8/8. Synthetic tests passed on main at 95a7c62.
 
 ## MM-003 — Repository architecture review
 Status: Review
