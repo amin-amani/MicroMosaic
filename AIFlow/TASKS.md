@@ -1,7 +1,13 @@
 # Tasks
 
-## MM-006 — Reconcile the MicroMosaic checkpoint
+## MM-007 — Analyze disconnected groups
 Status: Review
+Scope: Reconstruct groups and map support from archived MM-004 evidence only.
+Acceptance: Separate internal from cross-group rejections, identify a test target and preserve all decisions.
+Checks: Pair inventory, independent component reconstruction, map flags and delivery tests. See DEVELOPMENT.md section 4-c.
+
+## MM-006 — Reconcile the MicroMosaic checkpoint
+Status: Done (PR #3, 0d1bb56; CI 50661716464 passed)
 Scope: Documentation only. Record the published MM-005 and restore product context.
 Acceptance: Match main and CI evidence without changing tools or product code.
 Checks: Verify run 50541925178, delivery tests and patch scope.
