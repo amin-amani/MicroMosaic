@@ -97,6 +97,28 @@ Only G1 was placed in the recorded run. Direct localization is not the same as g
 
 Of 102 rejected pairs, 17 are internal and 85 cross groups. Both skipped pairs cross groups. In particular 7-8 and 8-9 cannot extend coverage. Four rejected pairs between G1 and G4 (6-14, 6-15, 7-14, 7-15) merit independent verification against distinctive landmarks. The existing 14-15 match is accepted. These correlated observations are not proof; repeated components can produce false matches. Separately, 10-11 and 11-12 link only unplaced groups as hypotheses. No edge or threshold changed.
 
+## 4-d. Overlap verification (MM-008, analysis only)
+
+Zero-based indices; no photos or diagnostics in Git. The owner's original `report.json` was not available, so main 56c08bc was run on the 16 photos plus map (`--scale 0.5`); its `report.json` is byte-identical to the MM-004 baseline run. Decisions, thresholds and code are unchanged.
+
+**G0 and G2.** Placement needs two agreeing map matches or one with at least 30 inliers (`src/align.cpp`). G0 (0, 1, 10) has one match, image 1 with 26 inliers; G2 (11) has one, image 11 with 18. Both are reported as `only one weak map match: not reliable`. The strong anchors are images 3 and 7 (57 and 65 inliers). Footprints drawn on the map and a macro-to-map photometric test show both weak matches are physically correct (NCC 0.232 and 0.236, strong anchors 0.222 and 0.295, best offset 0). The rule is conservative, not wrong here. G3 and G4 have no map match.
+
+**G1/G4 candidates.** All four were rejected: 7-14 (25 inliers, spread 0.1991) and 6-15 (24, 0.086) by spread, 6-14 (11) and 7-15 (10) by inlier count.
+
+- Loop 6-7, 7-14, 14-15, 15-6 closes within 10 px at the image corners (centre 4 px, rotation 0.01 deg, scale 1.0045) using the accepted edges 6-7 (119 inliers) and 14-15 (53). The four independent rejected models agree pairwise within 16-62 px at the corners.
+- Bootstrap corner standard deviation: 3.1 px (7-14), 8.5 (6-15), 11.6 (6-14), 24.6 (7-15). Accepted 6-7 and 14-15 give 0.9 and 0.6.
+- Checkerboard overlays show silkscreen continuing across seams in all four (`RSV_1..3`, `J8`, `C86`, `R77`, `R78`, `R80`, `R83`, `U15`). Each resistor has its own designator, so a one-pitch shift would break the labels.
+- Photometric NCC at the model: 7-14 0.445, 6-15 0.368, 6-14 0.475, 7-15 0.58, comparable to accepted pairs (0.28-0.47). Local peak at offset 0.
+- Classification: 7-14 geometrically supported (spread 0.0009 below the gate); 6-15 supported but narrow inlier cluster in the repetitive F5-F8/R75-R83 area, so alone insufficient; 6-14 and 7-15 consistent but weakly constrained. These are correlated observations, not a decision.
+
+**9-10 (suspected false match).** It contradicts every independent check: the map chain (G1 via image 3, G0 via image 1) places image 10 about 277 map px (554 macro px) away from the direct model, while the two strong anchors disagree by at most 6 map px at the centre; the map chain predicts no overlap between 9 and 10; the other G0/G1 candidates 1-2 and 1-9 disagree with it by 463 and 657 px; photometric NCC is 0.033; checkerboard content is discontinuous except along the periodic EC200U pin row. The displacement is of the order of one J1-J3 header pitch (about 240 map px, +/-20, read off the map), which fits a repetitive-component false match. Conclusion: likely false match, not proven.
+
+**Consensus simulation (offline, nothing promoted).** Among all cross-group rejected pairs with a model passing scale and rotation gates and at least 8 inliers, mutually agreeing candidates exist only for G1/G4. G0/G1 (1-2, 1-9, 9-10) and G1/G3 (9-12, 9-13) candidates disagree by 292-657 px at the image centre. Other single candidates (10-11, 11-12) cannot be cross-checked.
+
+**Recommendation.** Safest next step is MM-009, diagnostics only: report per group pair whether independent rejected candidates agree (loop residual at the corners), changing no decision. Promotion, if ever wanted, should be a separate opt-in experiment with the spread gate unchanged, requiring at least two agreeing independent candidates that pass every other gate, a map-chain veto, and synthetic tests that include a repeated-pattern false match. Accepting single weak map matches (G0/G2) is riskier: one image cannot be cross-checked.
+
+**Limits.** One dataset, one PCB side; the J1-J3 pitch is read from the map image; the agreement tolerance is not tuned and must not be tuned to this set.
+
 ## ۵. اجرای تست‌ها
 
 ```bash
