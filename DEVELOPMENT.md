@@ -81,6 +81,22 @@
 - پیش‌فیلتر نقشه درست عمل کرد: هر دو جفت حذف‌شده در اجرای تشخیصی هم رد می‌شوند.
 - فقط ۴ از ۱۶ ماکرو مستقیم روی نقشه جایابی شده‌اند (۱، ۳، ۷، ۱۱).
 
+## 4-c. Disconnected groups (MM-007, archived MM-004 data)
+
+Using zero-based image indices and only final accepted edges, the components in first-index order are:
+
+| Group | Members | Direct map matches |
+|---|---|---|
+| G0 | 0, 1, 10 | 1 |
+| G1 | 2–9 | 3, 7 |
+| G2 | 11 | 11 |
+| G3 | 12, 13 | none |
+| G4 | 14, 15 | none |
+
+Only G1 was placed in the recorded run. Direct localization is not the same as group placement. In `src/align.cpp` a successful fit needs two agreeing matches or one with at least 30 map inliers. G3/G4 have no anchors. For G0/G2 check `groups[].map_note` and `images[].map_inliers` in the original `report.json` before assigning an exact cause.
+
+Of 102 rejected pairs, 17 are internal and 85 cross groups. Both skipped pairs cross groups. In particular 7-8 and 8-9 cannot extend coverage. Four rejected pairs between G1 and G4 (6-14, 6-15, 7-14, 7-15) merit independent verification against distinctive landmarks. The existing 14-15 match is accepted. These correlated observations are not proof; repeated components can produce false matches. Separately, 10-11 and 11-12 link only unplaced groups as hypotheses. No edge or threshold changed.
+
 ## ۵. اجرای تست‌ها
 
 ```bash
