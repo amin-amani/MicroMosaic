@@ -71,6 +71,20 @@ class Delivery(unittest.TestCase):
         self.check(False, task='MM-124')
         self.check(False, task='T-123')
 
+    def test_branches(self):
+        before = self.git('symbolic-ref', 'HEAD')
+        name = 'feature/mm-123-check-2'
+        self.check(True, base_branch='main', recommended_branch=name)
+        self.check(True, base_branch='release/V1.0')
+        self.check(True, recommended_branch='docs/mm-123-guide')
+        for base in [None, 'HEAD', 'bad..name', '-option', 'refs/heads/main', 'a\0b', name]:
+            self.check(False, base_branch=base, recommended_branch=name)
+        for bad in [False, 'docs/mm-124-guide', 'docs/MM-123-guide', 'docs/mm-123-',
+                    'fix/mm-123-guide', 'docs/mm-123-bad--slug', 'docs/mm-123-a/b',
+                    'docs/mm-123-' + 'x' * 256]:
+            self.check(False, recommended_branch=bad)
+        self.assertEqual(before, self.git('symbolic-ref', 'HEAD'))
+
     def test_archive(self):
         self.check(False, extra='../unexpected')
         self.check(False, report=' ')

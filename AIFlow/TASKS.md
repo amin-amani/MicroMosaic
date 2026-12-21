@@ -1,7 +1,25 @@
 # Tasks
 
-## MM-008 — Independent overlap verification
+## MM-011 — Track task branches in AIFlow deliveries
 Status: Review
+Base branch / SHA: main at 52081f9443731ba09b33acff3a512e99bee61b53
+Actual checkout branch: main (isolated clone)
+Recommended branch (proposal only): feature/mm-011-branch-conventions
+Scope: Combine MM-010 with branch guidance, templates and optional ZIP checks.
+Non-goals: Product changes, starting MM-009 or performing Git publication.
+Acceptance criteria: Accept legacy ZIPs; reject malformed or mismatched branch suggestions without switching branches.
+Checks: Offline delivery tests and clean-base preflight; see MM-011 REPORT.md.
+
+## MM-010 — Clarify handoff ownership and reconciliation
+Status: Review
+Delivery: Folded into MM-011; do not apply the standalone patch.
+Scope: Document same-patch ownership and reconcile MM-008 with main.
+Non-goals: Product, validator or CI changes; starting MM-009.
+Acceptance criteria: Require a delivery checkpoint and defer verified status updates to the next approved patch.
+Checks: Inspect PR #5 and main CI; run delivery tests before and after; validate patch and ZIP.
+
+## MM-008 — Independent overlap verification
+Status: Done (PR #5, merge 52081f9; main CI run 50669662449 passed: build-test, aiflow-delivery)
 Scope: Analysis only. Explain why G0 and G2 were not placed; independently verify the G1/G4 candidates
 6-14, 6-15, 7-14 and 7-15 with 9-10 as a suspected false match; recommend the safest next improvement.
 Non-goals: Any change to matching, RANSAC, thresholds (spread stays 0.2), alignment or rendering; promoting

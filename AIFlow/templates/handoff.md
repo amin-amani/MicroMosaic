@@ -1,6 +1,8 @@
 # Checkpoint
 Task / status:
-Branch / HEAD:
+Base branch / SHA:
+Actual checkout branch or detached HEAD:
+Recommended branch (proposal only):
 Applied vs proposed changes:
 Pending files / patch:
 Decisions / blockers:
