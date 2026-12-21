@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Local, read-only Git context exporter for MicroMosaic."""
+"""Read-only MicroMosaic tools and optional Starter release check."""
 import argparse
+import re
+import sys
 import subprocess as sp
 from pathlib import Path
 from tempfile import mkdtemp
@@ -20,17 +22,44 @@ def context():
         parts += ['## '+label, '```\n'+git(*args)+'\n```']
     return '\n\n'.join(parts)+'\n'
 
+def installed_version():
+    marker = flow / 'bin' / 'VERSION'
+    if marker.is_symlink():
+        raise ValueError('Linked VERSION')
+    if not marker.exists():
+        return 'unknown (missing VERSION)'
+    if not marker.is_file():
+        raise ValueError('Expected regular VERSION file')
+    with marker.open('rb') as stream:
+        raw = stream.read(65)
+    if len(raw) > 64 or not re.fullmatch(rb'v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-dev)?(?:\r?\n)?', raw):
+        raise ValueError('Invalid VERSION')
+    return raw.decode('ascii').rstrip()
+
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('command', choices=['status','context','export','verify','check-patch','validate'])
+p.add_argument('command', choices=['version','check-update','status','context','export','verify','check-patch','validate'])
 p.add_argument('delivery', nargs='?', help='Path to a patch or delivery ZIP')
 p.add_argument('--full', action='store_true', help='Include a verified Git bundle of ALL refs; sensitive!')
 a = p.parse_args()
 if a.full and a.command != 'export': p.error('--full requires export')
+sys.dont_write_bytecode = True
+if a.command in ('version', 'check-update'):
+    if a.delivery: p.error('Unexpected file argument')
+    try:
+        version = installed_version()
+        if a.command == 'version':
+            print('AIFlow Starter (MicroMosaic profile)')
+            print('Installed version:', version)
+            print('Project prefix: MM\nMinimum digits: 3')
+        else:
+            from update_check import check_update
+            check_update(version)
+    except (ImportError, OSError, ValueError) as exc:
+        raise SystemExit('Check failed: ' + str(exc)) from None
+    raise SystemExit(0)
 if Path(git('rev-parse','--show-toplevel')).resolve() != root: p.error('Place AIFlow/ in the repository root')
 if a.command in ('check-patch', 'validate'):
     if not a.delivery: p.error('Supply a patch or ZIP file')
-    import sys
-    sys.dont_write_bytecode = True
     from delivery import validate
     validate(root, Path(a.delivery), a.command == 'validate')
     raise SystemExit(0)
