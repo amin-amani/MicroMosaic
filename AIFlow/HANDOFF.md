@@ -1,9 +1,11 @@
 # MicroMosaic | Project Checkpoint
 
-Task / status: MM-008 — Review, analysis only (independent overlap verification).
-Branch / HEAD: Overlap_Verification from main 56c08bc. Verify HEAD on resume.
-Applied vs proposed changes: MM-007 is Done (PR #4, 56c08bc; CI 50664306227 passed). MM-008 proposes only DEVELOPMENT.md section 4-d and AIFlow/{TASKS,HANDOFF}.md. No product code changed.
-Pending files / patch: Delivery ZIP MM-008.zip (outside Git) with changes.patch, REPORT.md, COMMIT_MESSAGE.txt, manifest.json. Photos, overlays and diagnostics stay outside Git.
-Decisions / blockers: Spread 0.2, RANSAC, matching, alignment and rendering unchanged; no rejected pair promoted. The owner's original report.json was not supplied; the report was regenerated from main on the same photos. G0 and G2 stay unplaced because each has one weak map match (26 and 18 inliers, rule needs two agreeing or one with 30); both weak matches were verified as physically correct. G1/G4 candidates 6-14, 6-15, 7-14, 7-15 agree with each other and with the accepted edges 6-7 and 14-15 (loop closure 10 px max at the image corners); landmarks continue across the seams. 9-10 contradicts the map chain, the other G0/G1 candidates and the landmarks. MM-001 and MM-003 remain in review.
-Tests before / after / baseline: Main 56c08bc before: CTest 8/8, delivery tests OK. After (docs only): see MM-008 report. Keep v0.1.0 intact.
-Next action: Owner decides on MM-009 (proposed, not started): diagnostics-only cross-group consensus report; any promotion only later behind an opt-in flag with a synthetic repeated-pattern test.
+Task / status: MM-011 — Review, branch conventions and delivery preflight.
+Base branch / SHA: main at 52081f9443731ba09b33acff3a512e99bee61b53.
+Actual checkout branch: main (isolated clone).
+Recommended branch (proposal only): feature/mm-011-branch-conventions.
+Applied vs proposed changes: MM-008 is Done (PR #5, merge 52081f9; main CI 50669662449 passed both jobs). MM-011 includes MM-010's same-patch handoffs and read-only reconciliation. Neither pending task is merged.
+Pending files / patch: changes.patch replaces standalone MM-010. It updates the workflow, ledger, checkpoint, task and handoff templates, delivery.py and tests/test_delivery.py. No commit or push by the agent.
+Decisions / blockers: Branch metadata is optional and does not prove ancestry. MM-001 and MM-003 remain in review. See DEVELOPMENT.md section 4-d for MM-008 evidence limits. No rejected pair promoted; spread stays 0.2.
+Tests before / after / baseline: Delivery tests passed 4/4 before and 5/5 after. CMake/CTest unavailable; no hosted CI for this patch. No product changes beyond the delivery base's existing differences from v0.1.0.
+Next action: Owner reviews MM-010 and MM-011 together. MM-009 (diagnostics-only cross-group consensus) remains proposed, not started.

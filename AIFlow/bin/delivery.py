@@ -28,6 +28,21 @@ def unique_keys(pairs):
     return dict(pairs)
 
 
+def check_branches(meta, task):
+    if 'base_branch' in meta:
+        base = meta['base_branch']
+        require(isinstance(base, str) and base and len(base) <= 255 and base.isprintable()
+                and base != 'HEAD' and not base.startswith(('-', 'refs/'))
+                and sp.run(['git', 'check-ref-format', 'refs/heads/' + base]).returncode == 0,
+                'Invalid base_branch')
+    if 'recommended_branch' in meta:
+        name = meta['recommended_branch']
+        pattern = rf'(?:feature|docs)/{task.lower()}-[a-z0-9]+(?:-[a-z0-9]+)*'
+        require(isinstance(name, str) and len(name) <= 255 and re.fullmatch(pattern, name),
+                'Invalid recommended_branch for ' + task)
+        require(name != meta.get('base_branch'), 'Recommended branch equals base branch')
+
+
 def package(path, head):
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
@@ -47,6 +62,7 @@ def package(path, head):
     require(isinstance(meta, dict), 'Expected a manifest object')
     task = meta.get('task')
     require(isinstance(task, str) and re.fullmatch(TASK, task), 'Invalid MM task')
+    check_branches(meta, task)
     patch = data['changes.patch']
     require(meta.get('base_commit') == head, 'Missing or mismatched base_commit')
     require(meta.get('sha256') == hashlib.sha256(patch).hexdigest(), 'Patch hash mismatch')
