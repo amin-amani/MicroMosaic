@@ -17,7 +17,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - name: Test AIFlow ZIP and patch validation
-        run: python3 tests/test_delivery.py
+        run: |
+          python3 tests/test_delivery.py
+          python3 tests/test_aiflow_tools.py
       - name: Check proposed merge against the PR base
         if: github.event_name == 'pull_request'
         env:

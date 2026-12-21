@@ -1,7 +1,17 @@
 # Tasks
 
-## MM-011 — Track task branches in AIFlow deliveries
+## MM-012 — Sync the MicroMosaic profile with AIFlow-Starter T-014
 Status: Review
+Base branch / SHA: main at b65647174551f9a193a4a29ac2b6eca8c0982b41
+Actual checkout branch: main (isolated clone)
+Recommended branch (proposal only): feature/mm-012-aiflow-sync
+Scope: Adopt target-branch acceptance, version and opt-in release checks from c162012.
+Non-goals: Generic updater, project memory reset, product changes or MM-009.
+Acceptance criteria: Preserve MM preflight, exports and CTest command; offline version and read-only release checks; document merge-based status.
+Checks: Delivery and tool suites, clean-base patch and ZIP preflight. See REPORT.md.
+
+## MM-011 — Track task branches in AIFlow deliveries
+Status: Done (PR #6, merge b656471; main CI 50873372635 passed build-test and aiflow-delivery)
 Base branch / SHA: main at 52081f9443731ba09b33acff3a512e99bee61b53
 Actual checkout branch: main (isolated clone)
 Recommended branch (proposal only): feature/mm-011-branch-conventions
@@ -11,7 +21,7 @@ Acceptance criteria: Accept legacy ZIPs; reject malformed or mismatched branch s
 Checks: Offline delivery tests and clean-base preflight; see MM-011 REPORT.md.
 
 ## MM-010 — Clarify handoff ownership and reconciliation
-Status: Review
+Status: Done (included in MM-011, PR #6, merge b656471; main CI 50873372635 passed)
 Delivery: Folded into MM-011; do not apply the standalone patch.
 Scope: Document same-patch ownership and reconcile MM-008 with main.
 Non-goals: Product, validator or CI changes; starting MM-009.

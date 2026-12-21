@@ -14,18 +14,20 @@ A delivery missing required updates is incomplete. Record actual before/after re
 skipped checks and limitations. Use `Review` or `Blocked` for the current task as
 specified below. Do not predict a commit, merge or CI result.
 
-## Previous task reconciliation
+## Task status and previous task reconciliation
 
-`HANDOFF.md` records delivery time, not live repository state. On `resume`, check the
-previous task against Git history and required CI checks on the merged commit on
-`main`. Report the result without editing files or starting unapproved work.
+- `Review`: ready for review but not merged into the target branch (`main`).
+  A feature commit, push or green CI alone is not acceptance.
+- `Done`: the delivery was merged into the target branch. Enforce required checks
+  before merging. Neither branch deletion nor separate post-merge approval is needed.
 
-- If the task was merged and all required checks passed, treat it as `Done`.
-  Record the PR (if applicable), merge commit and verified CI run and results in
-  `AIFlow/TASKS.md` in the next approved task's patch. Refresh `AIFlow/HANDOFF.md`
-  for that new task. No separate sync commit is needed unless the owner requests one.
-- If the merge or checks are missing, pending, failed or unverifiable, retain the
-  previous status and report what is unresolved. Never infer approval from a delivery.
+`HANDOFF.md` is a delivery checkpoint. On `resume`, verify the previous delivery
+against Git history on `main`. Report the result without editing files or starting
+unapproved work. If the merge is verified, record Done with the PR, merge SHA and
+available CI evidence in `AIFlow/TASKS.md` in the next approved patch. Refresh the
+handoff for that task. No separate sync commit is needed. If the merge cannot be
+verified, preserve the prior status. Report missing or failed checks separately;
+never infer a passing CI result from a merge.
 
 ## Task branches
 
@@ -37,7 +39,11 @@ permission or while dirty. Record the base and SHA, actual checkout branch (or
 detached HEAD) and recommendation separately in the task and handoff. On resume,
 verify the checkout; a recommendation is not evidence that a branch exists.
 
-## AI delivery contract (MicroMosaic profile of AIFlow-Starter 86eb41f)
+## AI delivery contract (MicroMosaic profile)
+
+Manual sync with AIFlow-Starter `c162012` (T-014). Keep the MM validator,
+mandatory base SHA, project exports and CTest verification. The version marker
+tracks the Starter baseline, not an identical installation.
 
 For each task deliver a ZIP outside Git with exactly four regular files at its root
 (stored or deflated, up to 8 MiB compressed and expanded):
@@ -62,6 +68,7 @@ git status --short --branch
 python3 AIFlow/bin/aiflow validate ../MM-005.zip
 python3 AIFlow/bin/aiflow check-patch ../changes.patch
 python3 tests/test_delivery.py
+python3 tests/test_aiflow_tools.py
 ```
 
 Preflight checks HEAD in a temporary index, not pending edits. Start clean. Never run

@@ -1,11 +1,12 @@
 # MicroMosaic | Project Checkpoint
 
-Task / status: MM-011 — Review, branch conventions and delivery preflight.
-Base branch / SHA: main at 52081f9443731ba09b33acff3a512e99bee61b53.
+Task / status: MM-012 — Review, manual AIFlow-Starter sync from c162012.
+Base branch / SHA: main at b65647174551f9a193a4a29ac2b6eca8c0982b41.
 Actual checkout branch: main (isolated clone).
-Recommended branch (proposal only): feature/mm-011-branch-conventions.
-Applied vs proposed changes: MM-008 is Done (PR #5, merge 52081f9; main CI 50669662449 passed both jobs). MM-011 includes MM-010's same-patch handoffs and read-only reconciliation. Neither pending task is merged.
-Pending files / patch: changes.patch replaces standalone MM-010. It updates the workflow, ledger, checkpoint, task and handoff templates, delivery.py and tests/test_delivery.py. No commit or push by the agent.
-Decisions / blockers: Branch metadata is optional and does not prove ancestry. MM-001 and MM-003 remain in review. See DEVELOPMENT.md section 4-d for MM-008 evidence limits. No rejected pair promoted; spread stays 0.2.
-Tests before / after / baseline: Delivery tests passed 4/4 before and 5/5 after. CMake/CTest unavailable; no hosted CI for this patch. No product changes beyond the delivery base's existing differences from v0.1.0.
-Next action: Owner reviews MM-010 and MM-011 together. MM-009 (diagnostics-only cross-group consensus) remains proposed, not started.
+Recommended branch (proposal only): feature/mm-012-aiflow-sync.
+Applied vs proposed changes: MM-010 and MM-011 are Done via PR #6, merge b656471. Main CI 50873372635 passed build-test and aiflow-delivery. MM-012 is an unpublished patch only.
+Pending files: workflow, README, ledger, checkpoint, CLI, VERSION, update_check.py, tests/test_aiflow_tools.py and CI test step.
+Decisions: Merge into main records acceptance. Retain MM-specific validation, exports and CTest. Compare the Starter marker with stable releases only; manually review upstream changes. No automatic installation.
+Tests before / after: delivery 5/5 both times; 7 version and 18 mocked release checks passed after. CMake/CTest unavailable; no hosted CI for MM-012. No change to product differences from v0.1.0.
+Open context: MM-001 and MM-003 remain in Review. See DEVELOPMENT.md section 4-d for MM-008 limits. No rejected pair promoted; spread stays 0.2. MM-009 remains proposed.
+Next action: Owner reviews MM-012 and runs required checks before merging.
