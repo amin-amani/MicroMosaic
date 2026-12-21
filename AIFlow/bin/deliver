@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+fail(){ echo "STOP: $*" >&2; exit 1; }
+[[ $# == 1 && -f $1 ]] || fail 'Usage: bash deliver.sh /path/to/delivery.zip'
+d=$(mktemp -d)
+trap 'rm -rf -- "$d"' EXIT
+cp -- "$1" "$d/input.zip"
+cd "${MM_REPO:-$(dirname "$(realpath "$0")")/../..}"
+[[ -f AIFlow/bin/aiflow ]] || fail 'Expected MicroMosaic root'
+clean(){ local status; status=$(git status --porcelain --untracked-files=all) || exit 1; [[ -z $status ]] || fail 'Working tree not clean. Check git status.'; }
+clean
+git switch main
+git pull --ff-only origin main
+clean
+head=$(git rev-parse HEAD)
+[[ $head == "$(git rev-parse FETCH_HEAD)" ]] || fail 'Local main differs from origin/main'
+python3 AIFlow/bin/aiflow validate "$d/input.zip"
+branch=$(python3 - "$d" "$head" <<'PY'
+import json,sys,zipfile,pathlib
+p=pathlib.Path(sys.argv[1])
+with zipfile.ZipFile(p/'input.zip') as z:
+    m=json.loads(z.read('manifest.json').decode('utf-8-sig'))
+    if m.get('base_branch')!='main' or m.get('base_commit')!=sys.argv[2]: sys.exit('Wrong base')
+    b=m.get('recommended_branch')
+    if not b or b=='main': sys.exit('Expected recommended_branch other than main')
+    for f in ['changes.patch','COMMIT_MESSAGE.txt']:
+        (p/f).write_bytes(z.read(f))
+    print(b)
+PY
+)
+git check-ref-format --branch "$branch" >/dev/null
+remote=$(git ls-remote --heads origin "refs/heads/$branch")
+[[ -z $remote ]] || fail 'Remote branch exists'
+git apply --index --check "$d/changes.patch"
+git apply --stat "$d/changes.patch"
+cat "$d/COMMIT_MESSAGE.txt"
+printf '\nReview patch: %s\nCreate %s, apply, commit and push to origin? Type yes: ' "$d/changes.patch" "$branch" > /dev/tty
+read -r answer < /dev/tty
+[[ $answer == yes ]] || fail 'Cancelled'
+clean
+[[ $(git rev-parse HEAD) == "$head" && $(git branch --show-current) == main ]] || fail 'Checkout changed'
+git switch -c "$branch" "$head"
+git apply --index "$d/changes.patch"
+git --no-pager diff --cached --check
+git commit -F "$d/COMMIT_MESSAGE.txt"
+git push -u --force-with-lease="refs/heads/$branch:" origin "HEAD:refs/heads/$branch"

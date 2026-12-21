@@ -1,7 +1,15 @@
 # Tasks
 
-## MM-012 — Sync the MicroMosaic profile with AIFlow-Starter T-014
+## MM-013 — Guided ZIP delivery to origin
 Status: Review
+Base branch / SHA: main at f26126fad9d4752164ca12395508527386579165
+Recommended branch: feature/mm-013-guided-delivery (owner reports existing local branch)
+Scope: Add a Bash helper for reviewed packages. No product or CI changes.
+Acceptance criteria: Check clean checkout, main, ZIP and branch; require confirmation before creating, applying, committing and pushing a new branch. No test runner or merge.
+Checks: Bash syntax and clean-base patch/ZIP preflight. See REPORT.md.
+
+## MM-012 — Sync the MicroMosaic profile with AIFlow-Starter T-014
+Status: Done (PR #7 merged into main at f26126f)
 Base branch / SHA: main at b65647174551f9a193a4a29ac2b6eca8c0982b41
 Actual checkout branch: main (isolated clone)
 Recommended branch (proposal only): feature/mm-012-aiflow-sync
