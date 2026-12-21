@@ -1,6 +1,14 @@
 # AIFlow برای MicroMosaic
 
-پوشه AIFlow را کنار AGENTS.md بگذار. از ریشه پروژه با Git 2.31+ و Python 3.9+ اجرا کن. فقط `check-update` به اینترنت نیاز دارد.
+پوشه AIFlow را کنار AGENTS.md بگذار. از ریشه پروژه با Git 2.31+ و Python 3.9+ اجرا کن. `check-update` و ارتباط با ریموت آنلاین به شبکه نیاز دارند.
+
+برای ZIPهای بعدی پس از بررسی منبع و پچ، از ریشه پروژه اجرا کن:
+
+```bash
+bash AIFlow/bin/deliver ~/Downloads/MicroMosaic-MM-014.zip
+```
+
+این ابزار Bash لینوکس قبل از تأیید به `main` می‌رود و آن را از `origin` به‌روز می‌کند. ZIP باید `base_branch` برابر `main` و `recommended_branch` جدید داشته باشد. پاسخ `yes` مجوز ساخت شاخه، اعمال پچ، کامیت و پوش است. در صورت خطا `git status` را بررسی کن؛ بازگردانی خودکار ندارد. بعد از پوش PR بساز و CI را بررسی کن.
 
 ```bash
 python3 AIFlow/bin/aiflow version
