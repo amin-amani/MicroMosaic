@@ -16,6 +16,7 @@ add_library(pcbmosaic STATIC
   src/render.cpp
   src/diagnostics.cpp
   src/group_consensus.cpp
+  src/group_bridging.cpp
   src/pipeline.cpp)
 target_include_directories(pcbmosaic PUBLIC src ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(pcbmosaic PUBLIC ${OpenCV_LIBS})
@@ -32,7 +33,7 @@ if(PCB_BUILD_TESTS)
   enable_testing()
   add_executable(pcb_tests tests/test_main.cpp)
   target_link_libraries(pcb_tests PRIVATE pcbmosaic)
-  foreach(t unit_math alignment_roi tiles_vs_single memory_limits pair_diagnostics pair_diagnostics_accounting pair_diagnostics_errors pair_diagnostics_preservation group_consensus_logic group_consensus_map group_consensus_output group_consensus_preservation)
+  foreach(t unit_math alignment_roi tiles_vs_single memory_limits pair_diagnostics pair_diagnostics_accounting pair_diagnostics_errors pair_diagnostics_preservation group_consensus_logic group_consensus_map group_consensus_output group_consensus_preservation group_bridging_validation group_bridging_map group_bridging_render)
     add_test(NAME ${t} COMMAND pcb_tests ${t})
     set_tests_properties(${t} PROPERTIES TIMEOUT 900)
   endforeach()

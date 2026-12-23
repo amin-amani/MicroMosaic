@@ -27,6 +27,7 @@ struct Options {
   int maxFeatures = 4000;
   double blendWidth = 16;         // output px, width of the soft transition at seams
   double hardSeamPx = 1.5;        // alignment RMS (output px) above which a hard seam is used
+  bool experimentalGroupBridging = false;  // opt-in: place disconnected groups after validation (MM-014)
   bool verbose = false;
 };
 

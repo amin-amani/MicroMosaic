@@ -714,6 +714,322 @@ static int test_group_consensus_preservation() {
   return 0;
 }
 
+// ------------------------------------------------------------------------------- experimental group bridging (MM-014)
+// Hand-built sessions over generated images: group A = left column (0,1), group B = right column (2,3). The true
+// position of B in A's frame is +520 px in x. Candidate pairs and their correspondences are injected.
+struct BridgeScene {
+  Session s;
+  std::map<std::pair<int, int>, PairDebug> ev;
+  fs::path root;
+  BridgeScene() = default;
+  PairEvidenceFn fn() const {
+    auto m = ev;
+    return [m](const Session&, int a, int b) { auto it = m.find({a, b}); return it == m.end() ? PairDebug() : it->second; };
+  }
+  Placement place() { return buildPlacement(s.macros, s.align, s.compMap, s.opts); }
+};
+
+static const cv::Point2d kBridgeOrigin[4] = {{0, 0}, {0, 500}, {520, 0}, {520, 500}};
+
+// shift = error added to the claimed B->A position (0 = truth). withRival adds a second consistent model.
+static void addCandidate(BridgeScene& sc, int a, int b, cv::Point2d shift = {0, 0}, bool withRival = false, int inliers = 25) {
+  const cv::Point2d t = kBridgeOrigin[b] - kBridgeOrigin[a] + shift;   // b px -> a px
+  cv::RNG rng(1000 + a * 10 + b);
+  PairDebug d;
+  d.hasModel = true;
+  d.T = translation(t.x, t.y);
+  auto add = [&](cv::Point2d move, char inl) {
+    cv::Point2f pa(float(rng.uniform(580, 700)), float(rng.uniform(160, 330)));   // clustered in the overlap
+    d.pa.push_back(pa);
+    d.pb.push_back(cv::Point2f(float(pa.x - move.x), float(pa.y - move.y)));
+    d.inl.push_back(inl);
+  };
+  for (int i = 0; i < inliers; ++i) add(t, 1);
+  if (withRival) for (int i = 0; i < 18; ++i) add(t + cv::Point2d(90, 0), 0);
+  sc.ev[{a, b}] = d;
+  for (auto& p : sc.s.pairs)
+    if (p.a == a && p.b == b) {
+      p.hasModel = true; p.T_ab = d.T; p.inliers = inliers; p.inlierRatio = 0.5; p.scale = 1; p.dSpread = 0.1; p.dOverlap = 0.3;
+      p.reason = inliers >= 15 ? "inliers_poorly_spread (test)" : "too_few_inliers (test)";
+    }
+}
+
+static BridgeScene makeBridgeScene(const std::string& tag, const cv::Mat& truth) {
+  BridgeScene sc;
+  sc.root = fs::temp_directory_path() / ("pcbmosaic_bridge_" + tag + "_" + std::to_string(getpid()));
+  fs::remove_all(sc.root);
+  fs::create_directories(sc.root);
+  Session& s = sc.s;
+  s.macros.resize(4);
+  for (int i = 0; i < 4; ++i) {
+    MacroInfo& m = s.macros[i];
+    cv::Mat img = truth(cv::Rect(int(kBridgeOrigin[i].x), int(kBridgeOrigin[i].y), 760, 700)).clone();
+    m.name = "b" + std::to_string(i) + ".png";
+    m.path = (sc.root / m.name).string();
+    cv::imwrite(m.path, img);
+    m.width = 760; m.height = 700; m.thumbScale = 0.5;
+    cv::resize(img, m.thumb, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+  }
+  for (int i = 0; i < 4; ++i)
+    for (int j = i + 1; j < 4; ++j) {
+      PairResult p;
+      p.a = i; p.b = j;
+      p.accepted = (i == 0 && j == 1) || (i == 2 && j == 3);
+      if (!p.accepted) p.reason = "too_few_matches";
+      s.pairs.push_back(p);
+    }
+  s.align.n = 4;
+  s.align.compOf = {0, 0, 1, 1};
+  s.align.comps = {{0, 1}, {2, 3}};
+  s.align.G = {identity(), translation(0, 500), identity(), translation(0, 500)};
+  s.compMap.resize(2);
+  s.compMap[0].localized = true;
+  s.compMap[0].H = scaling(0.25);
+  s.compMap[0].note = "test";
+  s.map.color = cv::Mat(360, 360, CV_8UC3, cv::Scalar(40, 40, 40));
+  s.opts.outputDir = (sc.root / "out").string();
+  return sc;
+}
+
+static BridgeScene validScene(const std::string& tag, const cv::Mat& truth) {
+  BridgeScene sc = makeBridgeScene(tag, truth);
+  addCandidate(sc, 0, 2);
+  addCandidate(sc, 1, 3);
+  return sc;
+}
+
+// Runs the bridge and returns the decision for G0-G1; unchanged = placement identical to the one without bridging.
+static BridgeDecision bridgeOnce(BridgeScene& sc, bool& unchanged, Placement* out = nullptr) {
+  const Placement before = sc.place();
+  Placement pl = before;
+  BridgingResult r = applyGroupBridging(sc.s, pl, sc.s.opts, sc.fn());
+  unchanged = pl.placed == before.placed && pl.canvas == before.canvas;
+  for (size_t i = 0; i < pl.T.size(); ++i)
+    for (int k = 0; k < 6; ++k) unchanged = unchanged && pl.T[i].val[k] == before.T[i].val[k];
+  if (out) *out = pl;
+  return r.decisions.empty() ? BridgeDecision() : r.decisions[0];
+}
+
+static int test_group_bridging_validation() {
+  const cv::Mat truth = makeTruth();
+  bool same = false;
+  Placement pl;
+  {  // valid bridge, no map evidence for B
+    BridgeScene sc = validScene("valid", truth);
+    BridgeDecision d = bridgeOnce(sc, same, &pl);
+    std::cout << "valid: " << d.reason << " agree " << d.agreeBlocks << " disagree " << d.disagreeBlocks << "\n";
+    CHECK(d.accepted && !same && d.movedGroup == 1 && d.mapCheck == "unavailable" && d.supporters.size() == 2);
+    for (int i = 0; i < 4; ++i) {
+      CHECK(pl.placed[i]);
+      cv::Point2d p = apply(pl.T[i], {0, 0});
+      CHECK(std::hypot(p.x - kBridgeOrigin[i].x, p.y - kBridgeOrigin[i].y) < 0.5);
+    }
+  }
+  {  // only one supporting pair
+    BridgeScene sc = makeBridgeScene("single", truth);
+    addCandidate(sc, 0, 2);
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(!d.accepted && same && d.reason.rfind("no_independent_consensus", 0) == 0);
+  }
+  {  // two agreeing pairs that share a photograph are not independent enough
+    BridgeScene sc = makeBridgeScene("shared", truth);
+    addCandidate(sc, 0, 2);
+    addCandidate(sc, 1, 2);
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(!d.accepted && same && d.reason == "insufficient_independent_support");
+  }
+  {  // two weak pairs only (none reaches the pipeline's inlier floor)
+    BridgeScene sc = makeBridgeScene("weak", truth);
+    addCandidate(sc, 0, 2, {0, 0}, false, 11);
+    addCandidate(sc, 1, 3, {0, 0}, false, 10);
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(!d.accepted && same && d.reason == "insufficient_independent_support");
+  }
+  {  // a third candidate contradicts the consensus
+    BridgeScene sc = validScene("contra", truth);
+    addCandidate(sc, 0, 3, {-220, 0});
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(!d.accepted && same && d.reason.rfind("no_independent_consensus", 0) == 0);
+  }
+  {  // a competing second model in a pair rejected before the pipeline's ambiguity test
+    BridgeScene sc = makeBridgeScene("rival", truth);
+    addCandidate(sc, 0, 2, {0, 0}, true);
+    addCandidate(sc, 1, 3);
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(!d.accepted && same && d.reason == "repetitive_or_competing_model");
+    CHECK(d.excluded.size() == 1 && d.excluded[0].second == "competing_second_model");
+  }
+  {  // a pair the pipeline already called ambiguous never supports a bridge
+    BridgeScene sc = validScene("ambiguous", truth);
+    for (auto& p : sc.s.pairs) if (p.a == 0 && p.b == 2) p.reason = "ambiguous_repetitive_pattern (test)";
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(!d.accepted && same && d.reason == "insufficient_independent_support");
+  }
+  {  // false consensus: both independent pairs agree on the same wrong shift; only image content can tell
+    BridgeScene sc = makeBridgeScene("falsecons", truth);
+    addCandidate(sc, 0, 2, {96, 0});
+    addCandidate(sc, 1, 3, {96, 0});
+    BridgeDecision d = bridgeOnce(sc, same);
+    std::cout << "false consensus: " << d.reason << " agree " << d.agreeBlocks << " disagree " << d.disagreeBlocks << "\n";
+    CHECK(!d.accepted && same && d.reason == "held_out_content_disagrees");
+  }
+  {  // periodic board: a shift by whole pitches matches as well as the truth, so nothing may be concluded
+    cv::Mat cell(40, 40, CV_8UC3, cv::Scalar(40, 100, 30)), periodic;
+    cv::circle(cell, {12, 14}, 7, cv::Scalar(220, 220, 220), -1);
+    cv::rectangle(cell, {24, 22}, {34, 36}, cv::Scalar(20, 200, 230), -1);
+    cv::repeat(cell, 33, 48, periodic);
+    for (double shift : {0.0, 80.0}) {
+      BridgeScene sc = makeBridgeScene("periodic", periodic);
+      addCandidate(sc, 0, 2, {shift, 0});
+      addCandidate(sc, 1, 3, {shift, 0});
+      BridgeDecision d = bridgeOnce(sc, same);
+      CHECK(!d.accepted && same && d.reason == "held_out_content_repetitive");
+    }
+  }
+  {  // no texture away from the keypoints: missing evidence means no bridge
+    BridgeScene sc = validScene("blank", cv::Mat(1300, 1920, CV_8UC3, cv::Scalar(60, 110, 30)));
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(!d.accepted && same && d.reason == "insufficient_held_out_content");
+  }
+  {  // no group is placed: nothing to attach to (the pipeline renders the largest group only)
+    BridgeScene sc = validScene("noanchor", truth);
+    sc.s.compMap[0].localized = false;
+    Placement p0 = sc.place();   // falls back to the largest (first) group, so B is attached to it
+    CHECK(!p0.mapValid);
+    BridgeDecision d = bridgeOnce(sc, same, &pl);
+    CHECK(d.accepted && !same && pl.placed[2] && pl.placed[3] && !pl.mapValid);
+  }
+  {  // chain A <- B <- C: C has no direct evidence to the placed group and is attached through B
+    cv::Mat wide;
+    cv::hconcat(truth, truth(cv::Rect(0, 0, 200, truth.rows)).clone(), wide);
+    BridgeScene sc = validScene("chain", wide);
+    for (int k = 0; k < 2; ++k) {
+      MacroInfo m = sc.s.macros[2 + k];
+      m.name = "c" + std::to_string(k) + ".png";
+      m.path = (sc.root / m.name).string();
+      cv::imwrite(m.path, wide(cv::Rect(1040, k * 500, 760, 700)));
+      sc.s.macros.push_back(m);
+      sc.s.align.G.push_back(translation(0, k * 500));
+      sc.s.align.compOf.push_back(2);
+    }
+    sc.s.align.comps.push_back({4, 5});
+    sc.s.align.n = 6;
+    sc.s.compMap.resize(3);
+    for (int k = 0; k < 2; ++k) {
+      PairResult p;
+      p.a = 2 + k; p.b = 4 + k; p.hasModel = true; p.T_ab = translation(520, 0); p.inliers = 25; p.scale = 1;
+      p.reason = "inliers_poorly_spread (test)";
+      sc.s.pairs.push_back(p);
+      PairDebug d = sc.ev[{k, 2 + k}];   // same pattern of correspondences: 520 px horizontal neighbours
+      d.T = p.T_ab;
+      sc.ev[{2 + k, 4 + k}] = d;
+    }
+    Placement pl3 = sc.place();
+    BridgingResult r = applyGroupBridging(sc.s, pl3, sc.s.opts, sc.fn());
+    CHECK(r.placedBefore == 2 && r.placedAfter == 6);
+    cv::Point2d p = apply(pl3.T[4], {0, 0});
+    CHECK(std::hypot(p.x - 1040, p.y) < 1.0);
+  }
+  return 0;
+}
+
+static int test_group_bridging_map() {
+  const cv::Mat truth = makeTruth();
+  bool same = false;
+  Placement pl;
+  {  // both groups placed through the map, roughly consistent with the direct evidence: B is realigned
+    BridgeScene sc = validScene("mapok", truth);
+    sc.s.compMap[1].localized = true;
+    sc.s.compMap[1].H = mul(scaling(0.25), translation(540, 6));
+    BridgeDecision d = bridgeOnce(sc, same, &pl);
+    CHECK(d.accepted && !same && d.mapCheck == "consistent" && d.movedGroup == 1);
+    cv::Point2d p = apply(pl.T[2], {0, 0});
+    CHECK(std::hypot(p.x - 520, p.y) < 0.5);
+  }
+  {  // reliable map evidence contradicts the bridge
+    BridgeScene sc = validScene("mapbad", truth);
+    sc.s.compMap[1].localized = true;
+    sc.s.compMap[1].H = mul(scaling(0.25), translation(820, 0));
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(!d.accepted && same && d.mapCheck == "inconsistent" && d.reason == "contradicts_reliable_map");
+  }
+  {  // a single weak map match is reported but is not authoritative
+    BridgeScene sc = validScene("mapweak", truth);
+    sc.s.macros[2].mapLocalized = true;
+    sc.s.macros[2].mapInliers = 12;
+    sc.s.macros[2].toMap = mul(scaling(0.25), translation(900, 100));
+    BridgeDecision d = bridgeOnce(sc, same);
+    CHECK(d.accepted && !same && d.mapCheck == "weak_not_used" && d.mapDisagreementPx > 300);
+  }
+  return 0;
+}
+
+static int test_group_bridging_render() {
+  const cv::Mat truth = makeTruth();
+  auto render = [](BridgeScene& sc, bool flag, const std::string& out) {
+    Options o = sc.s.opts;
+    o.experimentalGroupBridging = flag;
+    o.outputDir = (sc.root / out).string();
+    return produce(sc.s, o);
+  };
+  auto read = [](const std::string& f) {
+    std::ifstream in(f, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+  };
+  // NOTE: the default evidence provider re-runs matchPair, so the images need real features.
+  BridgeScene sc = makeBridgeScene("render", truth);
+  Options o;
+  o.maxFeatures = 300;   // sparse keypoints, as on a rejected real pair: most of the overlap stays held out
+  MapData none;
+  for (auto& m : sc.s.macros) {
+    const std::string name = m.name, path = m.path;
+    m = MacroInfo();
+    m.name = name; m.path = path;
+    analyzeMacro(m, none, o);
+  }
+  for (auto& p : sc.s.pairs) {
+    PairResult r = matchPair(sc.s.macros[p.a], sc.s.macros[p.b], p.a, p.b, o);
+    CHECK(r.hasModel || !r.accepted);
+    if (!p.accepted && r.accepted) { r.accepted = false; r.reason = "inliers_poorly_spread (forced by test)"; }
+    p = r;
+  }
+  sc.s.align = globalAlign(sc.s.macros, sc.s.pairs, o);
+  CHECK(sc.s.align.comps.size() == 2);
+  sc.s.compMap.assign(2, CompPlacement());
+  sc.s.compMap[sc.s.align.compOf[0]].localized = true;
+  sc.s.compMap[sc.s.align.compOf[0]].H = scaling(0.25);
+
+  RunResult off = render(sc, false, "off"), on = render(sc, true, "on");
+  std::cout << "render: " << off.width << "x" << off.height << " -> " << on.width << "x" << on.height << " "
+            << (on.bridging.decisions.empty() ? "no decision" : on.bridging.decisions[0].reason) << "\n";
+  CHECK(on.bridging.placedBefore == 2 && on.bridging.placedAfter == 4);
+  CHECK(!off.placed[2] && !off.placed[3] && on.placed[2] && on.placed[3]);
+  CHECK(off.width < 800 && on.width >= 1270 && on.width <= 1290);
+  CHECK(read(off.reportPath).find("experimental_group_bridging") == std::string::npos);
+  CHECK(read(on.reportPath).find("experimental_group_bridging") != std::string::npos);
+  cv::Mat img = cv::imread(on.files[0], cv::IMREAD_UNCHANGED);
+  const cv::Point2d origin = apply(on.T[0], {0, 0});
+  const cv::Rect added(900, 100, 340, 900);   // truth region covered only by the bridged images
+  const cv::Rect inOut(added.x + int(std::lround(origin.x)), added.y + int(std::lround(origin.y)), added.width, added.height);
+  cv::Mat bgra = img(inOut), bgr, diff;
+  cv::cvtColor(bgra, bgr, cv::COLOR_BGRA2BGR);
+  cv::Mat alpha;
+  cv::extractChannel(bgra, alpha, 3);
+  CHECK(cv::countNonZero(alpha) == added.area());
+  cv::absdiff(bgr, truth(added), diff);
+  cv::Scalar m = cv::mean(diff);
+  CHECK((m[0] + m[1] + m[2]) / 3 < 4);
+
+  // flag on but evidence insufficient: identical output to the default run
+  for (auto& p : sc.s.pairs)
+    if (!p.accepted && !(p.a == 0 && p.b == 2)) p.hasModel = false;
+  RunResult fb = render(sc, true, "fallback");
+  CHECK(fb.bridging.placedAfter == 2 && fb.width == off.width && fb.height == off.height);
+  cv::Mat a = cv::imread(off.files[0], cv::IMREAD_UNCHANGED), b = cv::imread(fb.files[0], cv::IMREAD_UNCHANGED);
+  CHECK(a.size() == b.size() && cv::norm(a, b, cv::NORM_INF) == 0);
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string t = argc > 1 ? argv[1] : "all";
   try {
@@ -730,6 +1046,9 @@ int main(int argc, char** argv) {
     if (t == "group_consensus_map" || t == "all") rc |= test_group_consensus_map();
     if (t == "group_consensus_output" || t == "all") rc |= test_group_consensus_output();
     if (t == "group_consensus_preservation" || t == "all") rc |= test_group_consensus_preservation();
+    if (t == "group_bridging_validation" || t == "all") rc |= test_group_bridging_validation();
+    if (t == "group_bridging_map" || t == "all") rc |= test_group_bridging_map();
+    if (t == "group_bridging_render" || t == "all") rc |= test_group_bridging_render();
     std::cout << (rc ? "FAILED" : "PASSED") << " (" << t << ")\n";
     return rc;
   } catch (const std::exception& e) {

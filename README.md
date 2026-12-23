@@ -51,9 +51,18 @@ ctest --test-dir build --output-on-failure      # تست‌ها داده مصن�
 | `--work-size`, `--max-features` | وضوح و تعداد ویژگی‌ها برای تشخیص (فقط تشخیص؛ رندر از اصل فایل است) |
 | `--pair-diagnostics` | فقط تحلیل: `pair_diagnostics.json`، `pair_matrix.png`، `contact_sheet.jpg` و تصاویر نقاط متناظر برای حداکثر ۵ جفت ردشدهٔ امیدبخش (بدون رندر؛ خطای نوشتن = کد خروج ۱) |
 | `--group-consensus-diagnostics` | فقط تحلیل: `group_consensus.json` که نشان می‌دهد جفت‌های ردشدهٔ بین گروه‌های هم‌ترازی‌شدهٔ مختلف، مستقل از هم یک جایگاه نسبی را تأیید می‌کنند یا نه. هیچ جفتی پذیرفته و هیچ گروهی وصل یا ادغام نمی‌شود؛ رندر ندارد. با `--pair-diagnostics` قابل‌ترکیب است |
+| `--experimental-group-bridging` | **Experimental, off by default.** Places a disconnected group when independent rejected pairs agree and held-out image content confirms them (see below). Not combinable with the analysis-only diagnostics |
 | `--blend-width`, `--hard-seam-px` | عرض محو شدن درز؛ آستانهٔ انتخاب منبع واحد |
 
 کد خروج: ۰ موفق، ۲ خطای ورودی/ROI غیرقابل‌اعتماد، ۳ سقف حافظه، ۱ خطای داخلی.
+
+## Experimental group bridging
+
+```bash
+./build/pcb-mosaic --map input/map.jpg --macros input/macros --output output/bridged --experimental-group-bridging
+```
+
+A group is attached only if at least two rejected pairs using four different photos (one with 15 or more inliers) imply the same placement, nothing contradicts them, none has a competing second model, and image content away from their keypoints confirms the result. If two groups are both already placed through the map, the bridge must also agree with that placement. Otherwise the placement is left as it was. Accepted and rejected bridges are printed and written to `report.json` (`experimental_group_bridging`); seams of bridged images are hard seams. The checks have only been tested on synthetic data: inspect the new seams before relying on the result.
 
 ## روش کار
 

@@ -29,6 +29,9 @@ Optional:
                         analysis only: write group_consensus.json describing whether rejected pairs between
                         different alignment groups independently support the same relative placement
                         (diagnostics only: nothing is accepted, connected or merged; no rendering)
+  --experimental-group-bridging
+                        EXPERIMENTAL: place a disconnected group when two rejected pairs with four different photos
+                        agree and held-out image content confirms them; otherwise placement is unchanged
   --verbose
 Exit codes: 0 ok, 2 usage/input error, 3 memory limit, 1 internal error.
 )";
@@ -67,6 +70,7 @@ int main(int argc, char** argv) {
       else if (a == "--blend-width") o.blendWidth = std::stod(next());
       else if (a == "--hard-seam-px") o.hardSeamPx = std::stod(next());
       else if (a == "--verbose") o.verbose = true;
+      else if (a == "--experimental-group-bridging") o.experimentalGroupBridging = true;
       else if (a == "--pair-diagnostics") diag = true;
       else if (a == "--group-consensus-diagnostics") consensus = true;
       else throw pcb::UserError("unknown argument: " + a);
@@ -74,6 +78,8 @@ int main(int argc, char** argv) {
     if (o.macroDir.empty() || o.mapPath.empty()) { usage(); throw pcb::UserError("--map and --macros are required"); }
     if (o.scale <= 0) throw pcb::UserError("--scale must be > 0");
     if (o.model != "auto" && o.model != "similarity" && o.model != "affine") throw pcb::UserError("--model must be auto, similarity or affine");
+    if ((diag || consensus) && o.experimentalGroupBridging)
+      throw pcb::UserError("--experimental-group-bridging changes rendering and cannot be combined with analysis-only diagnostics");
     if (diag || consensus) {
       pcb::Session s = pcb::analyze(o);
       if (diag) {
@@ -93,6 +99,11 @@ int main(int argc, char** argv) {
     auto r = pcb::run(o);
     std::cout << "mode=" << r.mode << " size=" << r.width << "x" << r.height << " coverage=" << r.coveragePercent
               << "% report=" << r.reportPath << "\n";
+    if (o.experimentalGroupBridging) {
+      std::cout << "experimental group bridging: images placed " << r.bridging.placedBefore << " -> " << r.bridging.placedAfter << "\n";
+      for (auto& d : r.bridging.decisions)
+        std::cout << "  G" << d.ga << "-G" << d.gb << ": " << (d.accepted ? "accepted" : "rejected") << " (" << d.reason << ")\n";
+    }
     return 0;
   } catch (const pcb::MemoryLimitError& e) { std::cerr << "memory limit: " << e.what() << "\n"; return 3; }
   catch (const pcb::UserError& e) { std::cerr << "error: " << e.what() << "\n"; return 2; }

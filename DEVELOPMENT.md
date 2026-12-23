@@ -17,6 +17,7 @@
 | `src/pipeline.cpp` | `analyze`/`produce`/`run`، manifest، report.json، تصویر تشخیصی، `assembleFromManifest` |
 | `src/diagnostics.cpp` | تشخیص تطبیق جفت‌ها (فقط‌خواندنی): `pair_diagnostics.json`، `pair_matrix.png`، `contact_sheet.jpg`، تصاویر نقاط متناظر؛ با `--pair-diagnostics` (فقط تحلیل، بدون رندر) |
 | `src/group_consensus.cpp` | تشخیص اجماع بین‌گروهی (فقط‌خواندنی، MM-009): `group_consensus.json` با `--group-consensus-diagnostics`؛ هیچ تصمیم، گروه یا جایابی‌ای را تغییر نمی‌دهد |
+| `src/group_bridging.cpp` | Experimental opt-in cross-group bridging (MM-014, section 4-f): changes placement only, with `--experimental-group-bridging` |
 | `src/main.cpp` | CLI و کدهای خروج (۰ موفق، ۲ ورودی، ۳ حافظه، ۱ داخلی) |
 | `tests/test_main.cpp` | تست‌های CTest با دادهٔ مصنوعی |
 
@@ -39,7 +40,7 @@
 5. حدها دستی‌اند.
 6. ترکیب ساده است (بدون seam-finder گراف‌کات و multiband).
 7. در حالت tiles هر کاشی ماکروها را دوباره دیکد می‌کند (بدون کش).
-8. تست خودکار برای الگوی تکراری و عکس مایل وجود ندارد.
+8. تست خودکار برای الگوی تکراری و عکس مایل وجود ندارد. (Repetitive patterns are now covered for experimental bridging only, section 4-f.)
 9. هم‌پوشانی ماکروها با جفت‌های O(N²) مگر نقشه جفت‌های دور را حذف کند.
 
 ## ۴. نتایج baseline (`v0.1.0`)
@@ -147,6 +148,23 @@ Opt-in and observational: `pcb-mosaic --map M --macros DIR --output OUT --group-
 The other five group pairs have no eligible candidate. G1-G4 stays `consensus_independent` for compatible bins from 0.01 to 0.08 and contradiction bins from 0.06 to 0.15; G1-G3 turns `unresolved` at 0.15 (375 px is 14.6% of 2560); the map check of G0 pairs depends on the map bin because its anchors are weak. The computation adds about 2 s to a run. Normal `report.json`, `mosaic.png`, `diagnostic_map.png` and every `--pair-diagnostics` output are identical to the baseline. These results are observations, not evidence for accepting any pair.
 
 **Limits.** One PCB side and one dataset; the bins and the 8-inlier floor are conventions; independence is only keypoint-level; a systematic repeated-pattern shift reproduced by independent pairs would still look like consensus, so promotion needs a separate opt-in task with a map veto and synthetic repeated-pattern tests.
+
+## 4-f. Experimental cross-group bridging (MM-014)
+
+Opt-in: `--experimental-group-bridging`. Without it the pipeline, outputs and diagnostics are unchanged (compared byte for byte with the base build on synthetic data). Code: `src/group_bridging.cpp`. Pairs, groups, thresholds (spread stays 0.2) and the global alignment are not modified; only the `Placement` is, so rendering still reads the original macros.
+
+A bridge needs all of the following:
+
+1. MM-009 status `consensus_independent` for the group pair.
+2. Supporters only from the best cluster with reason `inliers_poorly_spread`, `too_few_inliers` or `low_inlier_ratio`; at least two using four different photos, one with 15 or more inliers.
+3. No competing second model (at least max(8, half of the first), centre moved by more than 8 work px). This runs for every candidate, including pairs rejected before the pipeline's own ambiguity test.
+4. One similarity fitted to all supporters (equal weight) with per-supporter RMS at most 0.01 of the reference length, scale 0.7 to 1.43 and rotation below 20 degrees.
+5. Held-out content: 32 px work blocks of the moved images, away (16 px) from supporting inliers, are searched within 48 px in the placed images. A block agrees if NCC is at least 0.6 within 6 px of the prediction and no other peak comes within 0.05 (otherwise ambiguous). At least 8 agreeing blocks, at least half of the decided ones, and no image pair with 12 or more decided blocks below 25%.
+6. Map: if both groups are already placed by the pipeline, the proposal must be within 0.10 of the reference length of the map placement; the smaller group is then realigned. A weak direct map match of an unplaced group is reported (`weak_not_used`) and never decides.
+
+Attachment is one group per round, so later bridges are validated against earlier ones; chains are allowed and conflicting proposals for one group are all rejected. Bridged images have no accepted pair, so their overlaps are hard seams (single source).
+
+**Limits.** All constants are untuned conventions verified on synthetic data only. No real-data result exists for MM-014: whether G1-G4 (MM-008) passes is unknown. In particular MM-008 measured whole-overlap NCC of only 0.28 to 0.58 for supported real pairs, so the 0.6 block threshold may reject a true bridge; 6-15 may show a second model in its repetitive area, which would leave no pair of disjoint photos. Content that repeats with a period beyond the 48 px search window is only caught by the surrounding distinctive blocks. A pair with very many inliers can leave no held-out block, which rejects the bridge. Bridging does not re-run the global adjustment.
 
 ## ۵. اجرای تست‌ها
 

@@ -20,6 +20,34 @@ struct Session {
   std::vector<std::string> warnings;
 };
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Experimental cross-group bridging (MM-014, opt-in). It changes placement only: pairs, groups and thresholds of the
+// normal pipeline are untouched, and pixels still come from the original macro files.
+struct BridgeDecision {
+  int ga = -1, gb = -1;             // group ids (ga < gb)
+  int movedGroup = -1;              // group (re)positioned by this bridge, -1 if none
+  bool accepted = false;
+  std::string reason;               // machine-readable code, "accepted" when accepted
+  std::vector<std::pair<int, int>> supporters;                    // image pairs used for the transform
+  std::vector<std::pair<std::pair<int, int>, std::string>> excluded;  // candidate pairs not used, with the reason
+  std::vector<int> images;          // images of the moved group
+  double fitRmsPx = -1;             // worst per-supporter RMS under the joint transform (mosaic px)
+  int agreeBlocks = 0, disagreeBlocks = 0, ambiguousBlocks = 0;  // held-out image evidence
+  std::string mapCheck = "unavailable";  // unavailable | weak_not_used | consistent | inconsistent
+  double mapDisagreementPx = -1;    // mosaic px, -1 when there is no map evidence
+};
+
+struct BridgingResult {
+  std::vector<BridgeDecision> decisions;
+  int placedBefore = 0, placedAfter = 0;
+};
+
+// All mutual matches, inlier mask and model of a pair (a < b). The default re-runs matchPair; tests may inject their own.
+using PairEvidenceFn = std::function<PairDebug(const Session&, int a, int b)>;
+
+// Updates pl for validated bridges; on any failed validation the placement of that group stays as it was.
+BridgingResult applyGroupBridging(const Session& s, Placement& pl, const Options& o, const PairEvidenceFn& evidence = PairEvidenceFn());
+
 struct RunResult {
   std::string mode, modeReason;
   int width = 0, height = 0;
@@ -34,6 +62,7 @@ struct RunResult {
   std::vector<std::string> files;
   std::string reportPath, manifestPath, diagnosticPath;
   double estimatedMB = 0;
+  BridgingResult bridging;   // filled only with Options::experimentalGroupBridging
   // map coordinates of an output pixel (valid only if mapValid)
   cv::Point2d outToMap(cv::Point2d p) const {
     return {(p.x + region.x) / k, (p.y + region.y) / k};

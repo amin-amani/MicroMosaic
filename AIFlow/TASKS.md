@@ -1,7 +1,17 @@
 # Tasks
 
-## MM-009 — Cross-group consensus diagnostics
+## MM-014 — Experimental cross-group bridging
 Status: Review
+Base branch / SHA: main at 4872d53adf539dd04bedff11fc117c3c75a2b232
+Actual checkout branch: main (agent's fresh clone; no commit or push)
+Recommended branch (proposal only): feature/mm-014-experimental-group-bridging
+Scope: Opt-in `--experimental-group-bridging` places disconnected groups after conservative validation; portable bit count in group_consensus.cpp.
+Non-goals: Default behaviour, matching or threshold changes, dataset-specific rules, diagnostics-only deliverable.
+Acceptance criteria: Unchanged without the flag; valid bridges add images to the render; contradictory, repetitive or insufficient evidence falls back; positive and negative tests.
+Checks: CTest 12/12 before, 15/15 after; delivery 5/5 and tool tests before and after. Real-data evaluation NOT run (photos unavailable). See DEVELOPMENT.md section 4-f.
+
+## MM-009 — Cross-group consensus diagnostics
+Status: Done (PR #9, merge 4872d53; main CI run 51297194379 concluded success)
 Base branch / SHA: main at 7502ff5d71ae2b8345c58f55634a4cdac8958e94
 Actual checkout branch: feature/mm-009-group-consensus-diagnostics (agent worktree created from origin/main; not pushed)
 Recommended branch: feature/mm-009-group-consensus-diagnostics
