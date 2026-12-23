@@ -18,6 +18,8 @@
 | `src/diagnostics.cpp` | تشخیص تطبیق جفت‌ها (فقط‌خواندنی): `pair_diagnostics.json`، `pair_matrix.png`، `contact_sheet.jpg`، تصاویر نقاط متناظر؛ با `--pair-diagnostics` (فقط تحلیل، بدون رندر) |
 | `src/group_consensus.cpp` | تشخیص اجماع بین‌گروهی (فقط‌خواندنی، MM-009): `group_consensus.json` با `--group-consensus-diagnostics`؛ هیچ تصمیم، گروه یا جایابی‌ای را تغییر نمی‌دهد |
 | `src/group_bridging.cpp` | Experimental opt-in cross-group bridging (MM-014, section 4-f): changes placement only, with `--experimental-group-bridging` |
+| `src/ocr.hpp`, `src/ocr.cpp` | Optional OCR (MM-016): text boxes, orientation, decoding, coordinate mapping, `ocr.json` (section 4-g) |
+| `src/ocr_onnx.cpp`, `src/ocr_stub.cpp` | ONNX Runtime backend (`PCB_WITH_OCR=ON`) or the stub for builds without it |
 | `src/main.cpp` | CLI و کدهای خروج (۰ موفق، ۲ ورودی، ۳ حافظه، ۱ داخلی) |
 | `tests/test_main.cpp` | تست‌های CTest با دادهٔ مصنوعی |
 
@@ -165,6 +167,27 @@ A bridge needs all of the following:
 Attachment is one group per round, so later bridges are validated against earlier ones; chains are allowed and conflicting proposals for one group are all rejected. Bridged images have no accepted pair, so their overlaps are hard seams (single source).
 
 **Limits.** All constants are untuned conventions verified on synthetic data only. No real-data result exists for MM-014: whether G1-G4 (MM-008) passes is unknown. In particular MM-008 measured whole-overlap NCC of only 0.28 to 0.58 for supported real pairs, so the 0.6 block threshold may reject a true bridge; 6-15 may show a second model in its repetitive area, which would leave no pair of disjoint photos. Content that repeats with a period beyond the 48 px search window is only caught by the surrounding distinctive blocks. A pair with very many inliers can leave no held-out block, which rejects the bridge. Bridging does not re-run the global adjustment.
+
+## 4-g. OCR (MM-016)
+
+**Design.** OCR runs in `main.cpp` after `run()` and only reads `RunResult` and the original macro files, so matching, alignment, bridging and rendering are untouched. Images are loaded with the same `loadColor` (EXIF ignored) as analysis and render, so coordinates agree. `mosaic_polygon = R.T[i] * polygon`, the same matrix as `transform_macro_to_output` in `report.json`; no placement is estimated from text.
+
+**Flow.** Detection (input long side `--ocr-max-side`, default 2000, multiples of 32) -> DB threshold 0.3, box score 0.5, unclip 1.6 -> each box is cropped from the full-resolution macro in every plausible reading direction (2 for elongated boxes, 4 for near-square ones) -> the direction with the highest recognition confidence wins (ties within 0.02 prefer upright) -> results below 0.5 are dropped. The PP-OCR angle classifier is not used.
+
+**Engine selection.** Synthetic comparison on 9 labels per image, heights 14/22/34 px, at 0/90/180/270/30 degrees (15 images, Python prototypes, not the C++ code):
+
+| Candidate | Exact labels | Notes |
+|---|---|---|
+| Tesseract 5.3.4 (`--psm 11`, 4 right-angle rotations) | 64/135 | Easiest to deploy (apt, has a Persian package); 0/27 at 30 degrees; many false outputs. No separate detector or crop deskew was tried |
+| PP-OCRv4 (rapidocr-onnxruntime 1.4.4) | 126/135 | Chosen. Needs ONNX Runtime and two model files |
+| PP-OCRv4 via OpenCV 4.6 `cv::dnn` | not run | All models fail to load (`Clip` node) |
+| EasyOCR and other PyTorch engines | not evaluated | Would add a Python/PyTorch runtime |
+
+Cost of the choice: an extra pinned binary dependency (ONNX Runtime 1.17.3, MIT) and models (PP-OCRv4, Apache-2.0), x86_64 Linux only in the provided script, therefore opt-in at build time.
+
+**Limits.** No real PCB photo was evaluated; the numbers say nothing about accuracy on silkscreen, glare or parts. Observed with the C++ code: `U3` read as `3` at 180 and 270 degrees, and one `J1` angle off by 7 degrees. Text that reads both ways (e.g. digits 6/9, `NOON`) can be reported upside down. Very small text may be lost when the macro is scaled down for detection. The recognition set includes Chinese characters, so clutter can yield non-Latin output. Persian was not evaluated. CI does not build or run the ONNX backend. Windows/MSVC not built.
+
+**Tests.** `ocr_geometry`, `ocr_pipeline` (fake models: boxes, crops, orientation), `ocr_json` need no model. `ocr_models` uses the real models and is skipped unless built with OCR and `PCB_OCR_MODELS` is set. Measured on a 4000x1800 synthetic pair: about 1.7 s per image and 244 MB more peak memory.
 
 ## ۵. اجرای تست‌ها
 

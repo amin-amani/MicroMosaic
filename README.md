@@ -52,6 +52,7 @@ ctest --test-dir build --output-on-failure      # تست‌ها داده مصن�
 | `--pair-diagnostics` | فقط تحلیل: `pair_diagnostics.json`، `pair_matrix.png`، `contact_sheet.jpg` و تصاویر نقاط متناظر برای حداکثر ۵ جفت ردشدهٔ امیدبخش (بدون رندر؛ خطای نوشتن = کد خروج ۱) |
 | `--group-consensus-diagnostics` | فقط تحلیل: `group_consensus.json` که نشان می‌دهد جفت‌های ردشدهٔ بین گروه‌های هم‌ترازی‌شدهٔ مختلف، مستقل از هم یک جایگاه نسبی را تأیید می‌کنند یا نه. هیچ جفتی پذیرفته و هیچ گروهی وصل یا ادغام نمی‌شود؛ رندر ندارد. با `--pair-diagnostics` قابل‌ترکیب است |
 | `--experimental-group-bridging` | **Experimental, off by default.** Places a disconnected group when independent rejected pairs agree and held-out image content confirms them (see below). Not combinable with the analysis-only diagnostics |
+| `--ocr`, `--ocr-models DIR`, `--ocr-max-side N` | Optional text reading, writes `ocr.json` (see OCR below) |
 | `--blend-width`, `--hard-seam-px` | عرض محو شدن درز؛ آستانهٔ انتخاب منبع واحد |
 
 کد خروج: ۰ موفق، ۲ خطای ورودی/ROI غیرقابل‌اعتماد، ۳ سقف حافظه، ۱ خطای داخلی.
@@ -63,6 +64,31 @@ ctest --test-dir build --output-on-failure      # تست‌ها داده مصن�
 ```
 
 A group is attached only if at least two rejected pairs using four different photos (one with 15 or more inliers) imply the same placement, nothing contradicts them, none has a competing second model, and image content away from their keypoints confirms the result. If two groups are both already placed through the map, the bridge must also agree with that placement. Otherwise the placement is left as it was. Accepted and rejected bridges are printed and written to `report.json` (`experimental_group_bridging`); seams of bridged images are hard seams. The checks have only been tested on synthetic data: inspect the new seams before relying on the result.
+
+## OCR (optional)
+
+`--ocr` reads text from every original macro (PP-OCRv4 on ONNX Runtime, CPU, offline at run time) and writes `ocr.json` next to the mosaic. The mosaic, report and other outputs are not changed. Without `--ocr` nothing differs, and the default build has no OCR dependency.
+
+```bash
+# Docker (x86_64; dependencies are downloaded and checksum-verified during the image build)
+docker compose build --build-arg WITH_OCR=1
+
+# CMake (Linux x86_64; needs curl and unzip)
+sh scripts/fetch-ocr-deps.sh ocr-deps
+cmake -S . -B build-ocr -DPCB_WITH_OCR=ON -DONNXRUNTIME_ROOT="$PWD/ocr-deps/onnxruntime"
+cmake --build build-ocr -j
+./build-ocr/pcb-mosaic --map input/map.jpg --macros input/macros --output output/ocr \
+    --ocr --ocr-models ocr-deps/models
+```
+
+The model folder holds `det.onnx` and `rec.onnx`. It is taken from `--ocr-models`, else `PCB_OCR_MODELS`, else `/usr/local/share/pcb-mosaic/ocr`. Offline machines: run the fetch script elsewhere and copy the folder.
+
+```json
+{"text": "R125", "confidence": 0.97, "angle": 90.0, "polygon": [[x, y], "..."], "macro_id": 3,
+ "mosaic_polygon": [[x, y], "..."], "mosaic_angle": 90.4, "inside_output": true}
+```
+
+`polygon` is in source-macro pixels (x right, y down), ordered top-left, top-right, bottom-right, bottom-left **of the text**. `angle` is the reading direction in degrees, clockwise on screen, in [0, 360). `mosaic_polygon` is in output pixels (the ROI output with `--roi`; global across tiles); it is `null` for a macro that was not placed. `macro_id` indexes the `images` list, which matches `report.json`. Text seen by two overlapping macros appears twice. Recognised text is not corrected. English letters and digits are the tested target; **Persian is not supported**.
 
 ## روش کار
 

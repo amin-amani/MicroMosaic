@@ -1,7 +1,17 @@
 # Tasks
 
-## MM-015 — Reconcile documentation after MM-014 merge
+## MM-016 — OCR text extraction and orientation detection
 Status: Review
+Base branch / SHA: main at 6b04ced7159c128a27cf593a9228a6c6b901e6c9
+Actual checkout branch: feature/mm-016-ocr-text-extraction (local, in the agent's fresh clone; not pushed)
+Recommended branch: feature/mm-016-ocr-text-extraction
+Scope: Opt-in `--ocr` writes ocr.json with text, confidence, angle, source and mosaic polygons; optional ONNX Runtime build.
+Non-goals: Changes to matching, alignment, bridging or rendering; OCR-based placement; text correction; model training.
+Acceptance criteria: See DEVELOPMENT.md section 4-g; default outputs unchanged; coordinates use the report transform.
+Checks: CTest 15/15 before; after: 19 tests, 18 passed and 1 skipped without OCR, 19/19 with OCR; delivery and tool tests pass. Docker image not built (no Docker); real photos not evaluated.
+
+## MM-015 — Reconcile documentation after MM-014 merge
+Status: Done (PR #11, merge 6b04ced; main CI run 51336410131 concluded success)
 Base branch / SHA: main at 0dc99a10fe907972cdba97ccf3e9bcbe80fe5b92
 Actual checkout branch: Not verified; this package was prepared from GitHub remote evidence.
 Recommended branch (proposal only): docs/mm-015-post-mm014-reconciliation

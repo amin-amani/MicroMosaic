@@ -6,6 +6,7 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <unistd.h>
+#include "ocr.hpp"
 #include "pipeline.hpp"
 
 namespace fs = std::filesystem;
@@ -1030,6 +1031,143 @@ static int test_group_bridging_render() {
   return 0;
 }
 
+// ------------------------------------------------------------------------------------------------ OCR (MM-016)
+static int test_ocr_geometry() {
+  CHECK(normalizeDegrees(0) == 0 && normalizeDegrees(360) == 0 && normalizeDegrees(-90) == 270 && normalizeDegrees(725) == 5);
+  CHECK(normalizeDegrees(-1e-12) == 0);
+  const std::vector<cv::Point2d> q = {{10, 20}, {50, 20}, {50, 30}, {10, 30}};
+  CHECK(std::abs(readingAngle(q)) < 1e-9);
+  // macro px -> output px: rotate 90 degrees clockwise on screen, scale 2, translate (100, 200)
+  const Aff T = mul(translation(100, 200), mul(scaling(2), Aff(0, -1, 0, 1, 0, 0)));
+  const auto p = transformPolygon(T, q);
+  CHECK(std::abs(p[0].x - 60) < 1e-9 && std::abs(p[0].y - 220) < 1e-9);
+  CHECK(std::abs(p[2].x - 40) < 1e-9 && std::abs(p[2].y - 300) < 1e-9);
+  CHECK(std::abs(readingAngle(p) - 90) < 1e-9);
+
+  const std::vector<std::string> set = {"", "R", "1"};
+  cv::Mat probs = (cv::Mat_<float>(6, 3) << 0, .9f, 0, 0, .9f, 0, .9f, 0, 0, 0, 0, .7f, .9f, 0, 0, 0, 0, .7f);
+  auto d = ctcDecode(probs, set);
+  CHECK(d.first == "R11" && std::abs(d.second - (0.9 + 0.7 + 0.7) / 3) < 1e-6);
+  CHECK_THROWS(ctcDecode(probs, {"", "R"}));
+  return 0;
+}
+
+// Fake models: the detector reports bright pixels; the recogniser is confident only for an upright crop of a label
+// whose left end is red. This exercises boxes, crop geometry and the orientation choice without any model file.
+static OcrModels fakeOcr() {
+  OcrModels m;
+  m.charset = {"", "R", "1"};
+  m.detect = [](const cv::Mat& b) {
+    cv::Mat prob(b.size[2], b.size[3], CV_32F);
+    for (int y = 0; y < prob.rows; ++y)
+      for (int x = 0; x < prob.cols; ++x)
+        prob.at<float>(y, x) = b.ptr<float>(0, 2, y)[x] > 0.5f ? 0.95f : 0.f;   // red channel
+    return prob;
+  };
+  m.recognize = [](const cv::Mat& b) {
+    const int W = b.size[3];
+    int used = W;   // zero padding on the right
+    while (used > 1 && b.ptr<float>(0, 2, 24)[used - 1] == 0.f) --used;
+    auto green = [&](int x) { return b.ptr<float>(0, 1, 24)[x]; };
+    const bool upright = green(used / 6) < 0 && green(used * 5 / 6) > 0;
+    cv::Mat p = cv::Mat::zeros(3, 3, CV_32F);
+    p.at<float>(0, 1) = p.at<float>(2, 2) = upright ? 0.99f : 0.6f;
+    p.at<float>(1, 0) = 1;
+    return p;
+  };
+  return m;
+}
+
+static int test_ocr_pipeline() {
+  for (double angle : {0.0, 90.0, 180.0, 270.0, 30.0}) {
+    cv::Mat img = cv::Mat::zeros(800, 1000, CV_8UC3);
+    const double r = angle * CV_PI / 180;
+    const cv::Point2d c(420, 390), d(std::cos(r), std::sin(r)), n(-std::sin(r), std::cos(r));
+    auto part = [&](double from, double to, cv::Scalar colour) {
+      std::vector<cv::Point> p;
+      for (auto v : {c + d * from - n * 25, c + d * to - n * 25, c + d * to + n * 25, c + d * from + n * 25}) p.emplace_back(v);
+      cv::fillConvexPoly(img, p, colour);
+    };
+    part(-100, 0, {0, 0, 255});       // left half red
+    part(0, 100, {255, 255, 255});    // right half white
+    const auto texts = recognizeImage(img, fakeOcr());
+    CHECK(texts.size() == 1);
+    const OcrText& t = texts[0];
+    std::cout << "angle " << angle << " -> " << t.angle << " conf " << t.confidence << "\n";
+    CHECK(t.text == "R1" && t.confidence > 0.95 && t.polygon.size() == 4);
+    CHECK(std::min(std::abs(t.angle - angle), 360 - std::abs(t.angle - angle)) < 2);
+    CHECK(std::abs(std::remainder(readingAngle(t.polygon) - t.angle, 360.0)) < 1e-6);
+    cv::Point2d centre(0, 0);
+    for (auto& p : t.polygon) {
+      CHECK(p.x >= 0 && p.y >= 0 && p.x < img.cols && p.y < img.rows);
+      centre += p * 0.25;
+    }
+    CHECK(std::hypot(centre.x - c.x, centre.y - c.y) < 4);
+    CHECK(cv::contourArea(std::vector<cv::Point2f>(t.polygon.begin(), t.polygon.end())) > 200 * 50);
+  }
+  CHECK(recognizeImage(cv::Mat::zeros(800, 1000, CV_8UC3), fakeOcr()).empty());
+  return 0;
+}
+
+static int test_ocr_json() {
+  BridgeScene sc = validScene("ocrjson", makeTruth());
+  Options o = sc.s.opts;
+  RunResult r = produce(sc.s, o);
+  auto read = [](const std::string& f) {
+    std::ifstream in(f, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+  };
+  const std::string mosaic = read(r.files[0]), report = read(r.reportPath);
+  std::vector<OcrImage> images(2);
+  images[0].name = "a.png"; images[0].placed = true; images[0].T = translation(400, 300);
+  images[0].texts = {{"R\"1\\25", 0.5, 0, {{10, 20}, {50, 20}, {50, 30}, {10, 30}}}};
+  images[1] = images[0]; images[1].name = "b.png"; images[1].placed = false;
+  const std::string path = writeOcrJson(o.outputDir, images, 1000, 800);
+  std::string parsable = read(path);   // cv::FileStorage cannot parse JSON null
+  for (size_t at; (at = parsable.find(": null")) != std::string::npos;) parsable.replace(at, 6, ": 0");
+  cv::FileStorage fsr(parsable, cv::FileStorage::READ | cv::FileStorage::MEMORY);
+  CHECK(fsr.isOpened());
+  cv::FileNode t = fsr["texts"];
+  CHECK(t.size() == 2 && int(t[0]["macro_id"]) == 0 && int(t[1]["macro_id"]) == 1);
+  CHECK(double(t[0]["mosaic_polygon"][0][0]) == 410 && double(t[0]["mosaic_polygon"][0][1]) == 320);
+  CHECK(double(t[0]["polygon"][2][0]) == 50);
+  const std::string json = read(path);
+  CHECK(json.find("\"mosaic_polygon\": null") != std::string::npos && json.find("R\\\"1\\\\25") != std::string::npos);
+  CHECK(read(r.files[0]) == mosaic && read(r.reportPath) == report);   // OCR output touches nothing else
+  CHECK_THROWS(writeOcrJson((sc.root / "missing" / "dir").string(), images, 1, 1));
+  if (!ocrAvailable()) CHECK_THROWS(loadOcrModels(sc.root.string()));
+  return 0;
+}
+
+// Optional integration test with the real models on rendered labels.
+static int test_ocr_models() {
+  const char* dir = std::getenv("PCB_OCR_MODELS");
+  if (!ocrAvailable() || !dir || !*dir) {
+    std::cout << "SKIPPED: needs PCB_WITH_OCR=ON and PCB_OCR_MODELS\n";
+    std::exit(77);
+  }
+  CHECK_THROWS(loadOcrModels("/nonexistent"));
+  const OcrModels m = loadOcrModels(dir);
+  const char* labels[] = {"R125", "C20", "U3", "J1"};
+  for (int quarter = 0; quarter < 4; ++quarter) {
+    cv::Mat img(800, 800, CV_8UC3, cv::Scalar(40, 100, 30));
+    for (int k = 0; k < 4; ++k)
+      cv::putText(img, labels[k], cv::Point(120 + (k % 2) * 360, 220 + (k / 2) * 360), cv::FONT_HERSHEY_SIMPLEX, 1.6,
+                  cv::Scalar(235, 235, 235), 3, cv::LINE_AA);
+    if (quarter) cv::rotate(img, img, quarter - 1);   // 90 cw, 180, 90 ccw
+    const auto texts = recognizeImage(img, m);
+    int found = 0;
+    for (const char* l : labels)
+      for (const auto& t : texts)
+        if (t.text == l && std::abs(std::remainder(t.angle - 90.0 * quarter, 360.0)) < 5) { ++found; break; }
+    std::cout << "rotation " << 90 * quarter << ": " << found << "/4 labels with correct angle;";
+    for (auto& t : texts) std::cout << " " << t.text << "@" << std::lround(t.angle);
+    std::cout << "\n";
+    CHECK(found >= 3);
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string t = argc > 1 ? argv[1] : "all";
   try {
@@ -1049,6 +1187,10 @@ int main(int argc, char** argv) {
     if (t == "group_bridging_validation" || t == "all") rc |= test_group_bridging_validation();
     if (t == "group_bridging_map" || t == "all") rc |= test_group_bridging_map();
     if (t == "group_bridging_render" || t == "all") rc |= test_group_bridging_render();
+    if (t == "ocr_geometry" || t == "all") rc |= test_ocr_geometry();
+    if (t == "ocr_pipeline" || t == "all") rc |= test_ocr_pipeline();
+    if (t == "ocr_json" || t == "all") rc |= test_ocr_json();
+    if (t == "ocr_models" || t == "all") rc |= test_ocr_models();
     std::cout << (rc ? "FAILED" : "PASSED") << " (" << t << ")\n";
     return rc;
   } catch (const std::exception& e) {

@@ -1,6 +1,8 @@
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
+#include "ocr.hpp"
 #include "pipeline.hpp"
 
 static void usage() {
@@ -32,6 +34,10 @@ Optional:
   --experimental-group-bridging
                         EXPERIMENTAL: place a disconnected group when two rejected pairs with four different photos
                         agree and held-out image content confirms them; otherwise placement is unchanged
+  --ocr                 also read text from the original macros and write ocr.json (needs an OCR build and models)
+  --ocr-models DIR      folder with det.onnx and rec.onnx (default: $PCB_OCR_MODELS, else
+                        /usr/local/share/pcb-mosaic/ocr)
+  --ocr-max-side N      long side of the text detection input (default 2000; larger finds smaller text, slower)
   --verbose
 Exit codes: 0 ok, 2 usage/input error, 3 memory limit, 1 internal error.
 )";
@@ -39,7 +45,10 @@ Exit codes: 0 ok, 2 usage/input error, 3 memory limit, 1 internal error.
 
 int main(int argc, char** argv) {
   pcb::Options o;
-  bool diag = false, consensus = false;
+  bool diag = false, consensus = false, ocr = false;
+  const char* env = std::getenv("PCB_OCR_MODELS");
+  std::string ocrModelDir = env && *env ? env : "/usr/local/share/pcb-mosaic/ocr";
+  pcb::OcrOptions ocrOptions;
   try {
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
@@ -70,6 +79,9 @@ int main(int argc, char** argv) {
       else if (a == "--blend-width") o.blendWidth = std::stod(next());
       else if (a == "--hard-seam-px") o.hardSeamPx = std::stod(next());
       else if (a == "--verbose") o.verbose = true;
+      else if (a == "--ocr") ocr = true;
+      else if (a == "--ocr-models") ocrModelDir = next();
+      else if (a == "--ocr-max-side") ocrOptions.maxSide = std::stoi(next());
       else if (a == "--experimental-group-bridging") o.experimentalGroupBridging = true;
       else if (a == "--pair-diagnostics") diag = true;
       else if (a == "--group-consensus-diagnostics") consensus = true;
@@ -80,6 +92,8 @@ int main(int argc, char** argv) {
     if (o.model != "auto" && o.model != "similarity" && o.model != "affine") throw pcb::UserError("--model must be auto, similarity or affine");
     if ((diag || consensus) && o.experimentalGroupBridging)
       throw pcb::UserError("--experimental-group-bridging changes rendering and cannot be combined with analysis-only diagnostics");
+    if ((diag || consensus) && ocr) throw pcb::UserError("--ocr cannot be combined with analysis-only diagnostics");
+    if (ocrOptions.maxSide < 320 || ocrOptions.maxSide > 8192) throw pcb::UserError("--ocr-max-side must be 320..8192");
     if (diag || consensus) {
       pcb::Session s = pcb::analyze(o);
       if (diag) {
@@ -96,6 +110,11 @@ int main(int argc, char** argv) {
       }
       return 0;
     }
+    pcb::OcrModels models;
+    if (ocr) {
+      models = pcb::loadOcrModels(ocrModelDir);                  // fail before the expensive work
+      std::filesystem::remove(std::filesystem::path(o.outputDir) / "ocr.json");  // never leave a result of an earlier run
+    }
     auto r = pcb::run(o);
     std::cout << "mode=" << r.mode << " size=" << r.width << "x" << r.height << " coverage=" << r.coveragePercent
               << "% report=" << r.reportPath << "\n";
@@ -103,6 +122,20 @@ int main(int argc, char** argv) {
       std::cout << "experimental group bridging: images placed " << r.bridging.placedBefore << " -> " << r.bridging.placedAfter << "\n";
       for (auto& d : r.bridging.decisions)
         std::cout << "  G" << d.ga << "-G" << d.gb << ": " << (d.accepted ? "accepted" : "rejected") << " (" << d.reason << ")\n";
+    }
+    if (ocr) {
+      std::vector<pcb::OcrImage> images(r.names.size());
+      size_t total = 0;
+      for (size_t i = 0; i < images.size(); ++i) {
+        images[i].name = r.names[i];
+        images[i].placed = r.placed[i] != 0;
+        images[i].T = r.T[i];
+        const cv::Mat img = pcb::loadColor((std::filesystem::path(o.macroDir) / r.names[i]).string());
+        images[i].texts = pcb::recognizeImage(img, models, ocrOptions);
+        total += images[i].texts.size();
+        if (o.verbose) std::cout << "ocr " << r.names[i] << ": " << images[i].texts.size() << " texts\n";
+      }
+      std::cout << "ocr: " << total << " texts, " << pcb::writeOcrJson(o.outputDir, images, r.width, r.height) << "\n";
     }
     return 0;
   } catch (const pcb::MemoryLimitError& e) { std::cerr << "memory limit: " << e.what() << "\n"; return 3; }

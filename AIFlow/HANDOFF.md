@@ -1,12 +1,12 @@
 # MicroMosaic | Project Checkpoint
 
-Task / status: MM-015 — Review, documentation reconciliation after the MM-014 merge.
-Base branch / SHA: main at 0dc99a10fe907972cdba97ccf3e9bcbe80fe5b92.
-Actual checkout branch or detached HEAD: Not verified; this package was prepared from GitHub remote evidence, not the owner's local checkout.
-Recommended branch (proposal only): docs/mm-015-post-mm014-reconciliation.
-Applied vs proposed changes: MM-014 is Done (PR #10, merge 0dc99a10fe907972cdba97ccf3e9bcbe80fe5b92; main CI run 51326149274 passed build-test and aiflow-delivery). README.md and DEVELOPMENT.md already describe the MM-014 option and its experimental limitations. This patch reconciles the stale MM-014 ledger entry and replaces this checkpoint; it does not change product documentation.
-Pending files / patch: MM-015.zip outside Git (changes.patch, REPORT.md, COMMIT_MESSAGE.txt, manifest.json).
-Decisions / blockers: Real-data evaluation for MM-014 remains unverified; the 16 macro photos and map were unavailable to that task. Windows/MSVC was not built. The remote feature branch still exists; no branch deletion is proposed. Local checkout state and local preflight results are unknown.
-Tests before / after / baseline: No product code changed. Remote main CI run 51326149274 completed successfully: build-test and aiflow-delivery passed; the proposed-merge check was skipped on the push event. Local `python3 AIFlow/bin/aiflow validate` and `check-patch` have not been run. No new CTest run is claimed. v0.1.0 remains untouched.
-Open context: MM-001 (English README) and MM-003 (architecture review) remain in Review.
-Next action: Review and apply the MM-015 patch on a clean task branch from the recorded base, run the AIFlow preflight commands, then submit it for owner review.
+Task / status: MM-016 — Review, optional OCR (`--ocr`).
+Base branch / SHA: main at 6b04ced7159c128a27cf593a9228a6c6b901e6c9.
+Actual checkout branch or detached HEAD: feature/mm-016-ocr-text-extraction (local in the agent's clone; no commit or push).
+Recommended branch (proposal only): feature/mm-016-ocr-text-extraction.
+Applied vs proposed changes: MM-015 is Done (PR #11, merge 6b04ced, main CI run 51336410131 success). All MM-016 changes are proposed in changes.patch: src/ocr*, CLI flags, CMake option PCB_WITH_OCR, scripts/fetch-ocr-deps.sh, Dockerfile build-arg WITH_OCR, four tests, README, DEVELOPMENT.md 4-g, ledger.
+Pending files / patch: MM-016.zip outside Git (changes.patch, REPORT.md, COMMIT_MESSAGE.txt, manifest.json).
+Decisions / blockers: PP-OCRv4 on ONNX Runtime 1.17.3, opt-in at build time; OpenCV 4.6 cannot load the models. Docker not built here; CI does not cover the OCR backend; real-photo accuracy unknown.
+Tests before / after / baseline: CTest 15/15 before; after 18 passed + 1 skipped (default), 19/19 (OCR build). Delivery 5/5 and tool tests pass. Outputs without --ocr byte-identical to the base build on a synthetic set. v0.1.0 untouched.
+Open context: MM-014 real-data evaluation still unverified; MM-001 and MM-003 remain in Review.
+Next action: Build the image with WITH_OCR=1, run --ocr on real macros, review ocr.json, then decide on the PR.
