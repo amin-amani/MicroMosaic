@@ -2,6 +2,7 @@
 // decision, threshold, group, placement or rendering. For every pair of alignment groups joined by rejected pairs it
 // asks whether several rejected candidate models independently support the same relative placement.
 #include <algorithm>
+#include <bitset>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -80,13 +81,16 @@ MapHyp mapHypothesis(const Session& s, int c) {
   return h;
 }
 
+// Portable C++17 population count (no compiler builtins).
+int countBits(uint32_t v) { return static_cast<int>(std::bitset<32>(v).count()); }
+
 // Bron-Kerbosch with pivoting on bitmasks (at most 16 candidates per group pair).
 void bronKerbosch(uint32_t R, uint32_t P, uint32_t X, const std::vector<uint32_t>& adj, std::vector<uint32_t>& out) {
   if (!P && !X) { out.push_back(R); return; }
   int pivot = -1, bestCnt = -1;
   for (int u = 0; u < int(adj.size()); ++u)
     if (((P | X) >> u) & 1u) {
-      int c = __builtin_popcount(P & adj[u]);
+      int c = countBits(P & adj[u]);
       if (c > bestCnt) { bestCnt = c; pivot = u; }
     }
   uint32_t cand = P & ~(pivot >= 0 ? adj[pivot] : 0u);
@@ -176,7 +180,8 @@ GroupConsensusReport computeGroupConsensus(const Session& s, const ConsensusOpti
       if (x.inliers != y.inliers) return x.inliers > y.inliers;
       return std::make_pair(x.a, x.b) < std::make_pair(y.a, y.b);
     });
-    if (int(C.size()) > co.maxCandidatesPerGroupPair) { g.truncated = int(C.size()) - co.maxCandidatesPerGroupPair; C.resize(co.maxCandidatesPerGroupPair); }
+    const int cap = std::clamp(co.maxCandidatesPerGroupPair, 0, 31);   // candidate sets are 32-bit masks (1u << index)
+    if (int(C.size()) > cap) { g.truncated = int(C.size()) - cap; C.resize(cap); }
     const int m = int(C.size());
     if (m == 0) { g.status = "no_eligible_candidates"; g.repetitionRisk = "none_detected"; g.mapCheck = "unavailable"; g.reviewPriority = "low"; continue; }
 
@@ -247,7 +252,7 @@ GroupConsensusReport computeGroupConsensus(const Session& s, const ConsensusOpti
       const int k = int(c.members.size());
       int bestCnt = 0; uint32_t bestSub = 0;
       for (uint32_t sub = 1; sub < (1u << k); ++sub) {
-        int cnt = __builtin_popcount(sub);
+        int cnt = countBits(sub);
         if (cnt <= bestCnt) continue;
         bool ok = true;
         for (int x = 0; x < k && ok; ++x)

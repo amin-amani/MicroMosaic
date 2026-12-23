@@ -103,6 +103,7 @@ struct Placement {
   std::vector<cv::Rect> bbox;
   cv::Rect canvas;
 };
+cv::Rect bboxOf(const Aff& T, int w, int h);  // integer canvas bounding box of a placed macro
 Placement buildPlacement(const std::vector<MacroInfo>& macros, const AlignResult& al,
                          const std::vector<CompPlacement>& cp, const Options& o);
 

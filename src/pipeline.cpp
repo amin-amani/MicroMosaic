@@ -89,6 +89,7 @@ RunResult produce(Session& s, const Options& o) {
   const int n = int(M.size());
   RunResult R;
   Placement pl = buildPlacement(M, s.align, s.compMap, o);
+  if (o.experimentalGroupBridging) R.bridging = applyGroupBridging(s, pl, o);
   bool anyPlaced = std::any_of(pl.placed.begin(), pl.placed.end(), [](char c) { return c != 0; });
   if (!anyPlaced) throw UserError("no macro could be placed");
   R.mapValid = pl.mapValid; R.k = pl.k; R.scale = o.scale;
@@ -208,6 +209,32 @@ RunResult produce(Session& s, const Options& o) {
     j.endObject();
     j.key("alignment").beginObject().kv("model", s.align.model).kv("rms_similarity_px", s.align.rmsSim).kv("rms_affine_px", s.align.rmsAff)
         .kv("model_note", s.align.modelNote).kv("exposure_compensation", "per-image, per-channel gains from overlap statistics").endObject();
+
+    if (o.experimentalGroupBridging) {
+      const BridgingResult& br = R.bridging;
+      j.key("experimental_group_bridging").beginObject();
+      j.kv("images_placed_before", br.placedBefore).kv("images_placed_after", br.placedAfter);
+      j.key("bridges").beginArray();
+      for (auto& d : br.decisions) {
+        j.beginObject().kv("group_a", d.ga).kv("group_b", d.gb).kv("accepted", d.accepted).kv("reason", d.reason)
+            .kv("moved_group", d.movedGroup).kv("map_check", d.mapCheck);
+        j.opt("map_disagreement_px", d.mapDisagreementPx >= 0, d.mapDisagreementPx);
+        j.opt("fit_rms_mosaic_px", d.fitRmsPx >= 0, d.fitRmsPx);
+        j.kv("held_out_blocks_agree", d.agreeBlocks).kv("held_out_blocks_disagree", d.disagreeBlocks).kv("held_out_blocks_ambiguous", d.ambiguousBlocks);
+        j.key("supporting_pairs").beginArray();
+        for (auto& p : d.supporters) j.beginObject().kv("a", M[p.first].name).kv("b", M[p.second].name).endObject();
+        j.endArray();
+        j.key("excluded_candidates").beginArray();
+        for (auto& e : d.excluded) j.beginObject().kv("a", M[e.first.first].name).kv("b", M[e.first.second].name).kv("reason", e.second).endObject();
+        j.endArray();
+        j.key("moved_images").beginArray();
+        for (int i : d.images) j.value(M[i].name);
+        j.endArray();
+        j.endObject();
+      }
+      j.endArray();
+      j.endObject();
+    }
 
     j.key("images").beginArray();
     for (int i = 0; i < n; ++i) {

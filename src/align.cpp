@@ -289,7 +289,7 @@ std::vector<CompPlacement> registerToMap(const std::vector<MacroInfo>& macros, c
   return out;
 }
 
-static cv::Rect bboxOf(const Aff& T, int w, int h) {
+cv::Rect bboxOf(const Aff& T, int w, int h) {
   auto f = footprint(T, w, h);
   double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
   for (auto& p : f) { x0 = std::min(x0, p.x); y0 = std::min(y0, p.y); x1 = std::max(x1, p.x); y1 = std::max(y1, p.y); }
