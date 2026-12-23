@@ -16,6 +16,7 @@
 | `src/render.cpp` | بهرهٔ روشنایی، درز سخت، `renderRegion` (مشترک بین single/tiles/ROI)، `planOutput` (حافظه) |
 | `src/pipeline.cpp` | `analyze`/`produce`/`run`، manifest، report.json، تصویر تشخیصی، `assembleFromManifest` |
 | `src/diagnostics.cpp` | تشخیص تطبیق جفت‌ها (فقط‌خواندنی): `pair_diagnostics.json`، `pair_matrix.png`، `contact_sheet.jpg`، تصاویر نقاط متناظر؛ با `--pair-diagnostics` (فقط تحلیل، بدون رندر) |
+| `src/group_consensus.cpp` | تشخیص اجماع بین‌گروهی (فقط‌خواندنی، MM-009): `group_consensus.json` با `--group-consensus-diagnostics`؛ هیچ تصمیم، گروه یا جایابی‌ای را تغییر نمی‌دهد |
 | `src/main.cpp` | CLI و کدهای خروج (۰ موفق، ۲ ورودی، ۳ حافظه، ۱ داخلی) |
 | `tests/test_main.cpp` | تست‌های CTest با دادهٔ مصنوعی |
 
@@ -118,6 +119,34 @@ Zero-based indices; no photos or diagnostics in Git. The owner's original `repor
 **Recommendation.** Safest next step is MM-009, diagnostics only: report per group pair whether independent rejected candidates agree (loop residual at the corners), changing no decision. Promotion, if ever wanted, should be a separate opt-in experiment with the spread gate unchanged, requiring at least two agreeing independent candidates that pass every other gate, a map-chain veto, and synthetic tests that include a repeated-pattern false match. Accepting single weak map matches (G0/G2) is riskier: one image cannot be cross-checked.
 
 **Limits.** One dataset, one PCB side; the J1-J3 pitch is read from the map image; the agreement tolerance is not tuned and must not be tuned to this set.
+
+## 4-e. Cross-group consensus diagnostics (MM-009)
+
+Opt-in and observational: `pcb-mosaic --map M --macros DIR --output OUT --group-consensus-diagnostics` writes `OUT/group_consensus.json` and prints one line per group pair (analysis only, no rendering; combinable with `--pair-diagnostics`). Without the flag nothing changes. No pair is accepted, no group is connected or merged, and no threshold, placement or rendering behaviour is touched. Code: `src/group_consensus.cpp`, API in `src/pipeline.hpp` (`computeGroupConsensus`, `groupConsensusJson`, `writeGroupConsensus`).
+
+**What it does.** Groups are the alignment components (`Session::align`). For every pair of groups joined by cross-group pairs it collects the *candidates*: rejected pairs of the pipeline that have a model, are not `scale_out_of_range` or `rotation_out_of_range`, and have at least 8 inliers. Pairs without a model, with implausible geometry, with fewer inliers or never examined are only counted. Each candidate implies the placement of the higher group in the frame of the lower one, `H = G[a] * T_ab * G[b]^-1` (mosaic px, about 1 macro px each).
+
+- **Agreement.** Two candidates are compared by the largest displacement of the corners and centres of their higher-group images under the two `H`. Bins, as fractions of the reference length (median long side of the macros): `compatible` up to 0.03, `contradictory` above 0.10, `near` in between. These are labelling conventions, not acceptance thresholds, and are not tuned to a dataset.
+- **Clusters.** Maximal sets of mutually compatible candidates (Bron-Kerbosch), best first.
+- **Independence.** Inlier keypoints are retrieved by re-running `matchPair` for the candidate (deterministic, diagnostics only). Two candidates are `disjoint_images`, `shared_image_distinct_keypoints` or `shared_keypoints` (same keypoint within 1 px on a shared image); unavailable evidence is `unknown` and never counts as independent. A distinct keypoint on a shared image is still correlated through the same photograph; the JSON reports `shares_image` for this reason. `independent_support` is the largest set of mutually independent members of a cluster.
+- **Status.** `single_candidate`, `consensus_independent` (cluster with independent support of at least 2, nothing contradicts it), `consensus_with_contradictions`, `consensus_dependent`, `contradictory`, `unresolved` (only near misses), `no_eligible_candidates`.
+- **Repetition indicators.** Rival hypotheses, a second model with at least half the inliers, narrow inlier spread (below 0.2), shared keypoints, missing evidence. `none_detected` is not a guarantee.
+- **Map check (MM-008).** Each group gets a map hypothesis: the pipeline's placement, or else its best direct match flagged `unplaced_direct_match`. Candidates farther than 0.10 of the reference length from the map-implied placement are `map_inconsistent`. The weak anchors make this bin coarse (the 9-10 case in MM-008 was 554 px).
+- **Review priority** (`high`, `medium`, `low`) is a triage label for a future task, not a decision.
+
+**Real data (16 photos plus map, one dataset).** Five group pairs have candidates:
+
+| Groups | Candidates | Result |
+|---|---|---|
+| G1-G4 | 7-14, 6-15, 6-14, 7-15 | `consensus_independent`; 7-14 and 6-15 use disjoint images and differ by 16 px; 6-14 and 7-15 share 4-5 keypoints with them and differ from each other by 79 px (`near`); clusters {7-14, 6-15, 6-14} within 34 px and {7-14, 6-15, 7-15} within 65 px; review priority high; map check unavailable (G4 has no map match) |
+| G0-G1 | 1-9, 9-10, 1-2 | `contradictory` (616-760 px apart); repetition risk elevated |
+| G1-G3 | 9-12, 9-13 | `contradictory` (375 px; 5 shared keypoints) |
+| G0-G2 | 10-11 | `single_candidate` |
+| G2-G3 | 11-12 | `single_candidate` |
+
+The other five group pairs have no eligible candidate. G1-G4 stays `consensus_independent` for compatible bins from 0.01 to 0.08 and contradiction bins from 0.06 to 0.15; G1-G3 turns `unresolved` at 0.15 (375 px is 14.6% of 2560); the map check of G0 pairs depends on the map bin because its anchors are weak. The computation adds about 2 s to a run. Normal `report.json`, `mosaic.png`, `diagnostic_map.png` and every `--pair-diagnostics` output are identical to the baseline. These results are observations, not evidence for accepting any pair.
+
+**Limits.** One PCB side and one dataset; the bins and the 8-inlier floor are conventions; independence is only keypoint-level; a systematic repeated-pattern shift reproduced by independent pairs would still look like consensus, so promotion needs a separate opt-in task with a map veto and synthetic repeated-pattern tests.
 
 ## ۵. اجرای تست‌ها
 

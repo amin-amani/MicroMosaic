@@ -1,9 +1,19 @@
 # Tasks
 
-## MM-013 — Guided ZIP delivery to origin
+## MM-009 — Cross-group consensus diagnostics
 Status: Review
+Base branch / SHA: main at 7502ff5d71ae2b8345c58f55634a4cdac8958e94
+Actual checkout branch: feature/mm-009-group-consensus-diagnostics (agent worktree created from origin/main; not pushed)
+Recommended branch: feature/mm-009-group-consensus-diagnostics
+Scope: Opt-in `--group-consensus-diagnostics` writes group_consensus.json: do rejected pairs between different alignment groups independently support the same relative placement (agreement, independence, contradictions, repetition indicators, map check).
+Non-goals: Accepting pairs, connecting or merging groups, any threshold, matching, alignment or rendering change, recovery, MM-008 candidates promoted.
+Acceptance criteria: No change without the flag; analysis only; deterministic JSON; checked output errors; synthetic tests for every status; real-data outputs identical to baseline.
+Checks: CTest 8/8 before, 12/12 after; delivery and tool tests; real photos: normal run and --pair-diagnostics outputs identical to baseline. See DEVELOPMENT.md section 4-e and REPORT.md.
+
+## MM-013 — Guided ZIP delivery to origin
+Status: Done (PR #8, merge 7502ff5, merged 2026-12-21T20:24:19Z; main CI run 50891127473 passed build-test and aiflow-delivery)
 Base branch / SHA: main at f26126fad9d4752164ca12395508527386579165
-Recommended branch: feature/mm-013-guided-delivery (owner reports existing local branch)
+Recommended branch: feature/mm-013-guided-delivery
 Scope: Add a Bash helper for reviewed packages. No product or CI changes.
 Acceptance criteria: Check clean checkout, main, ZIP and branch; require confirmation before creating, applying, committing and pushing a new branch. No test runner or merge.
 Checks: Bash syntax and clean-base patch/ZIP preflight. See REPORT.md.

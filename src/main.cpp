@@ -25,6 +25,10 @@ Optional:
   --hard-seam-px PX     alignment RMS above which one source is chosen in an overlap (default 1.5)
   --pair-diagnostics    analysis only: write pair_diagnostics.json, pair_matrix.png, contact_sheet.jpg and
                         correspondence images for the most promising rejected pairs (no rendering)
+  --group-consensus-diagnostics
+                        analysis only: write group_consensus.json describing whether rejected pairs between
+                        different alignment groups independently support the same relative placement
+                        (diagnostics only: nothing is accepted, connected or merged; no rendering)
   --verbose
 Exit codes: 0 ok, 2 usage/input error, 3 memory limit, 1 internal error.
 )";
@@ -32,7 +36,7 @@ Exit codes: 0 ok, 2 usage/input error, 3 memory limit, 1 internal error.
 
 int main(int argc, char** argv) {
   pcb::Options o;
-  bool diag = false;
+  bool diag = false, consensus = false;
   try {
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
@@ -64,16 +68,26 @@ int main(int argc, char** argv) {
       else if (a == "--hard-seam-px") o.hardSeamPx = std::stod(next());
       else if (a == "--verbose") o.verbose = true;
       else if (a == "--pair-diagnostics") diag = true;
+      else if (a == "--group-consensus-diagnostics") consensus = true;
       else throw pcb::UserError("unknown argument: " + a);
     }
     if (o.macroDir.empty() || o.mapPath.empty()) { usage(); throw pcb::UserError("--map and --macros are required"); }
     if (o.scale <= 0) throw pcb::UserError("--scale must be > 0");
     if (o.model != "auto" && o.model != "similarity" && o.model != "affine") throw pcb::UserError("--model must be auto, similarity or affine");
-    if (diag) {
+    if (diag || consensus) {
       pcb::Session s = pcb::analyze(o);
-      auto d = pcb::writePairDiagnostics(s, o.outputDir);
-      std::cout << "pair diagnostics: " << d.jsonPath << "\n";
-      for (auto& rc : d.reasonCounts) std::cout << "  " << rc.first << ": " << rc.second << "\n";
+      if (diag) {
+        auto d = pcb::writePairDiagnostics(s, o.outputDir);
+        std::cout << "pair diagnostics: " << d.jsonPath << "\n";
+        for (auto& rc : d.reasonCounts) std::cout << "  " << rc.first << ": " << rc.second << "\n";
+      }
+      if (consensus) {
+        auto c = pcb::writeGroupConsensus(s, o.outputDir);
+        std::cout << "group consensus diagnostics: " << c.jsonPath << "\n";
+        for (auto& g : c.report.groupPairs)
+          std::cout << "  G" << g.ga << "-G" << g.gb << ": " << g.status << " (" << g.candidates.size() << " candidate(s), review priority "
+                    << g.reviewPriority << ", repetition risk " << g.repetitionRisk << ", map check " << g.mapCheck << ")\n";
+      }
       return 0;
     }
     auto r = pcb::run(o);

@@ -1,5 +1,6 @@
 // Public API of the library (also used by the tests).
 #pragma once
+#include <functional>
 #include "core.hpp"
 
 namespace pcb {
@@ -46,6 +47,77 @@ struct DiagnosticsResult {
 };
 // Writes pair_diagnostics.json, pair_matrix.png, contact_sheet.jpg and correspondence images (analysis only, no rendering).
 DiagnosticsResult writePairDiagnostics(const Session& s, const std::string& outDir);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Cross-group consensus diagnostics (MM-009). Observational only: it never accepts a pair, connects or merges groups,
+// changes a threshold or touches the placement/rendering of the normal pipeline.
+struct ConsensusOptions {
+  // Diagnostic bins, as fractions of the reference length (median long side of the macros, i.e. mosaic px). They are
+  // a-priori conventions for labelling, not acceptance thresholds, and must not be tuned to one dataset.
+  double compatibleFrac = 0.03;   // two candidates agree on the relative group placement when they differ by at most this
+  double contradictFrac = 0.10;   // ... and contradict each other above this; in between = "near"
+  double mapFrac = 0.10;          // disagreement with the map-implied placement above this = "map_inconsistent"
+  int minInliers = 8;             // candidates with fewer inliers are only counted, not compared
+  int maxCandidatesPerGroupPair = 16;
+};
+
+struct ConsensusCandidate {
+  int a = -1, b = -1;             // a belongs to the lower-numbered group, b to the higher one
+  std::string reasonCode;         // why the pipeline rejected the pair
+  int inliers = 0, secondInliers = -1;
+  double inlierRatio = 0, spread = 0, overlap = 0, rotDeg = 0, scale = 1, rmsWork = 0;
+  Aff H = identity();             // mosaic px of the higher group -> mosaic px of the lower group
+  bool evidence = false;          // inlier keypoints could be retrieved (needed for the independence check)
+  int evidenceCount = 0;
+  bool mapAvailable = false;      // both groups have a map hypothesis
+  double mapDisagreementPx = 0, mapDisagreementFrac = 0;
+};
+
+struct ConsensusComparison {
+  int i = 0, j = 0;               // candidate indices
+  double maxPx = 0, meanPx = 0;   // displacement of the higher group's probe points in the lower group's frame
+  std::string klass;              // compatible | near | contradictory
+  std::string independence;       // disjoint_images | shared_image_distinct_keypoints | shared_keypoints | unknown
+  bool sharesImage = false;
+  int sharedKeypoints = 0;
+};
+
+struct ConsensusCluster {
+  std::vector<int> members;       // maximal sets of mutually compatible candidates
+  std::vector<int> independentMembers;
+  double maxInternalPx = 0;
+};
+
+struct GroupPairConsensus {
+  int ga = -1, gb = -1;
+  int crossGroupPairs = 0, notExamined = 0, noModel = 0, implausibleGeometry = 0, belowMinInliers = 0, acceptedAnomaly = 0, truncated = 0;
+  std::vector<ConsensusCandidate> candidates;
+  std::vector<ConsensusComparison> comparisons;
+  std::vector<ConsensusCluster> clusters;   // best first
+  std::string status;             // single_candidate | consensus_independent | consensus_dependent |
+                                  // consensus_with_contradictions | contradictory | unresolved | no_eligible_candidates
+  std::string repetitionRisk;     // elevated | indicators_present | none_detected (never "safe")
+  std::vector<std::string> indicators;
+  std::string mapCheck;           // unavailable | consistent | inconsistent | mixed
+  std::string reviewPriority;     // triage label for a future task: high | medium | low (not a decision)
+};
+
+struct GroupConsensusReport {
+  double referenceLength = 0;
+  ConsensusOptions options;
+  std::vector<GroupPairConsensus> groupPairs;   // every pair of groups joined by at least one cross-group pair
+};
+
+// Retrieves the RANSAC inlier keypoints (original px of image a and image b, a < b) of a pair. The default
+// implementation re-runs matchPair for that pair (deterministic, diagnostic only); tests may inject their own.
+using EvidenceFn = std::function<bool(const Session&, int a, int b, std::vector<cv::Point2f>& pa, std::vector<cv::Point2f>& pb)>;
+
+GroupConsensusReport computeGroupConsensus(const Session& s, const ConsensusOptions& co = ConsensusOptions(), const EvidenceFn& evidence = EvidenceFn());
+std::string groupConsensusJson(const Session& s, const GroupConsensusReport& r);
+
+struct GroupConsensusResult { std::string jsonPath; GroupConsensusReport report; };
+// Writes group_consensus.json (analysis only; no rendering). Failures throw std::runtime_error ("cannot ...").
+GroupConsensusResult writeGroupConsensus(const Session& s, const std::string& outDir, const ConsensusOptions& co = ConsensusOptions());
 
 Session analyze(const Options& o);                       // features, matching, global adjustment, map registration
 RunResult produce(Session& s, const Options& o);        // placement, rendering, files, report
