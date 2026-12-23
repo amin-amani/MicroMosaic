@@ -1,12 +1,12 @@
 # MicroMosaic | Project Checkpoint
 
-Task / status: MM-014 — Review, experimental cross-group bridging (opt-in); real-data evaluation unverified.
-Base branch / SHA: main at 4872d53adf539dd04bedff11fc117c3c75a2b232.
-Actual checkout branch or detached HEAD: main (agent's fresh clone, no commit or push).
-Recommended branch (proposal only): feature/mm-014-experimental-group-bridging.
-Applied vs proposed changes: MM-009 is Done (PR #9, merge 4872d53, main CI run 51297194379 success; individual job results not read). All MM-014 changes are proposed in changes.patch: src/group_bridging.cpp, flag, report section, portable bit count and 31-candidate mask bound in group_consensus.cpp, three tests, README, DEVELOPMENT.md 4-f, ledger.
-Pending files / patch: MM-014.zip outside Git (changes.patch, REPORT.md, COMMIT_MESSAGE.txt, manifest.json).
-Decisions / blockers: Supporters need four different photos, no second model and held-out content; reliable map vetoes, weak map is report-only. Constants are untuned. The 16 photos and map were not available. Windows/MSVC not built.
-Tests before / after / baseline: CTest 12/12 before, 15/15 after; delivery 5/5 and tool checks OK both times. Default run and both diagnostics byte-identical to the base build on synthetic data. v0.1.0 untouched.
-Open context: MM-001 and MM-003 remain in Review.
-Next action: Run the real-data before/after commands in REPORT.md, inspect new seams, then decide on the PR.
+Task / status: MM-015 — Review, documentation reconciliation after the MM-014 merge.
+Base branch / SHA: main at 0dc99a10fe907972cdba97ccf3e9bcbe80fe5b92.
+Actual checkout branch or detached HEAD: Not verified; this package was prepared from GitHub remote evidence, not the owner's local checkout.
+Recommended branch (proposal only): docs/mm-015-post-mm014-reconciliation.
+Applied vs proposed changes: MM-014 is Done (PR #10, merge 0dc99a10fe907972cdba97ccf3e9bcbe80fe5b92; main CI run 51326149274 passed build-test and aiflow-delivery). README.md and DEVELOPMENT.md already describe the MM-014 option and its experimental limitations. This patch reconciles the stale MM-014 ledger entry and replaces this checkpoint; it does not change product documentation.
+Pending files / patch: MM-015.zip outside Git (changes.patch, REPORT.md, COMMIT_MESSAGE.txt, manifest.json).
+Decisions / blockers: Real-data evaluation for MM-014 remains unverified; the 16 macro photos and map were unavailable to that task. Windows/MSVC was not built. The remote feature branch still exists; no branch deletion is proposed. Local checkout state and local preflight results are unknown.
+Tests before / after / baseline: No product code changed. Remote main CI run 51326149274 completed successfully: build-test and aiflow-delivery passed; the proposed-merge check was skipped on the push event. Local `python3 AIFlow/bin/aiflow validate` and `check-patch` have not been run. No new CTest run is claimed. v0.1.0 remains untouched.
+Open context: MM-001 (English README) and MM-003 (architecture review) remain in Review.
+Next action: Review and apply the MM-015 patch on a clean task branch from the recorded base, run the AIFlow preflight commands, then submit it for owner review.

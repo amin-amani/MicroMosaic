@@ -1,14 +1,24 @@
 # Tasks
 
-## MM-014 — Experimental cross-group bridging
+## MM-015 — Reconcile documentation after MM-014 merge
 Status: Review
+Base branch / SHA: main at 0dc99a10fe907972cdba97ccf3e9bcbe80fe5b92
+Actual checkout branch: Not verified; this package was prepared from GitHub remote evidence.
+Recommended branch (proposal only): docs/mm-015-post-mm014-reconciliation
+Scope: Reconcile AIFlow task and checkpoint records with the verified MM-014 merge and CI evidence.
+Non-goals: Product/source changes, README rewrite, real-data evaluation, branch deletion, commit or merge.
+Acceptance criteria: MM-014 is recorded Done with PR #10, merge SHA and CI evidence; HANDOFF describes the current main state; historical task details and open tasks are preserved.
+Checks: Remote Git history and PR #10 verified; main CI run 51326149274 passed build-test and aiflow-delivery. Local AIFlow preflight has not been run.
+
+## MM-014 — Experimental cross-group bridging
+Status: Done (PR #10, merge 0dc99a1; main CI run 51326149274 passed build-test and aiflow-delivery)
 Base branch / SHA: main at 4872d53adf539dd04bedff11fc117c3c75a2b232
-Actual checkout branch: main (agent's fresh clone; no commit or push)
-Recommended branch (proposal only): feature/mm-014-experimental-group-bridging
+Actual checkout branch: Not independently verified; PR #10 head was feature/mm-014-experimental-group-bridging.
+Recommended branch: feature/mm-014-experimental-group-bridging
 Scope: Opt-in `--experimental-group-bridging` places disconnected groups after conservative validation; portable bit count in group_consensus.cpp.
 Non-goals: Default behaviour, matching or threshold changes, dataset-specific rules, diagnostics-only deliverable.
 Acceptance criteria: Unchanged without the flag; valid bridges add images to the render; contradictory, repetitive or insufficient evidence falls back; positive and negative tests.
-Checks: CTest 12/12 before, 15/15 after; delivery 5/5 and tool tests before and after. Real-data evaluation NOT run (photos unavailable). See DEVELOPMENT.md section 4-f.
+Checks: Agent-reported CTest 12/12 before and 15/15 after; delivery 5/5 and tool tests before and after. Real-data evaluation NOT run (photos unavailable). Main CI run 51326149274 passed build-test and aiflow-delivery. See DEVELOPMENT.md section 4-f.
 
 ## MM-009 — Cross-group consensus diagnostics
 Status: Done (PR #9, merge 4872d53; main CI run 51297194379 concluded success)
