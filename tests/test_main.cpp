@@ -484,6 +484,236 @@ static int test_pair_diagnostics_preservation() {
   return 0;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Cross-group consensus diagnostics (MM-009): deterministic synthetic tests, no feature matching needed.
+
+// Hand-built session: `groups` groups of two images (2000x1000 px). Image 2g sits at the group origin, image 2g+1 is
+// shifted by (1500,0) inside the group frame (G maps macro px -> group mosaic px).
+static Session makeGroupSession(int groups) {
+  Session s;
+  s.align.n = groups * 2;
+  s.align.comps.assign(groups, {});
+  s.align.compOf.assign(groups * 2, 0);
+  for (int g = 0; g < groups; ++g)
+    for (int k = 0; k < 2; ++k) {
+      int i = 2 * g + k;
+      MacroInfo m;
+      m.name = "img" + std::to_string(i) + ".png"; m.path = m.name; m.width = 2000; m.height = 1000;
+      s.macros.push_back(m);
+      s.align.compOf[i] = g; s.align.comps[g].push_back(i);
+      s.align.G.push_back(k == 0 ? identity() : translation(1500, 0));
+    }
+  s.compMap.assign(groups, CompPlacement());
+  return s;
+}
+
+// A rejected cross-group pair whose model implies that group `gb` sits at `Hgt` (gb mosaic px -> ga mosaic px).
+static PairResult makeCandidate(const Session& s, int a, int b, const Aff& Hgt, const std::string& reason, int inliers, double spread = 0.1) {
+  PairResult r;
+  r.a = a; r.b = b; r.accepted = false; r.hasModel = true; r.reason = reason; r.inliers = inliers; r.matches = inliers * 3;
+  r.inlierRatio = 0.3; r.dSpread = spread; r.dOverlap = 0.2; r.scale = 1; r.rotDeg = 0; r.rms = 0.5; r.workScale = 1;
+  r.T_ab = mul(inv(s.align.G[a]), mul(Hgt, s.align.G[b]));   // so that G[a] * T * G[b]^-1 == Hgt
+  return r;
+}
+
+static std::vector<cv::Point2f> pts(std::initializer_list<float> xs, float y) {
+  std::vector<cv::Point2f> v;
+  for (float x : xs) v.push_back({x, y});
+  return v;
+}
+
+static const GroupPairConsensus* findGP(const GroupConsensusReport& r, int ga, int gb) {
+  for (auto& g : r.groupPairs) if (g.ga == ga && g.gb == gb) return &g;
+  return nullptr;
+}
+
+static int test_group_consensus_logic() {
+  Session s = makeGroupSession(12);
+  const Aff base = translation(0, 900);
+  // (0,1): three agreeing candidates, two of them with disjoint evidence -> consensus_independent
+  s.pairs.push_back(makeCandidate(s, 0, 2, base, "inliers_poorly_spread", 25));
+  s.pairs.push_back(makeCandidate(s, 1, 3, mul(translation(6, -4), base), "inliers_poorly_spread", 24));
+  s.pairs.push_back(makeCandidate(s, 1, 2, mul(translation(-5, 5), base), "too_few_inliers", 11));
+  // (2,3): two agreeing candidates reusing the same keypoints -> consensus_dependent
+  s.pairs.push_back(makeCandidate(s, 4, 6, base, "inliers_poorly_spread", 20));
+  s.pairs.push_back(makeCandidate(s, 4, 7, base, "inliers_poorly_spread", 18));
+  // (4,5): two candidates 600 px apart -> contradictory
+  s.pairs.push_back(makeCandidate(s, 8, 10, base, "inliers_poorly_spread", 30));
+  s.pairs.push_back(makeCandidate(s, 9, 11, mul(translation(600, 0), base), "inliers_poorly_spread", 29));
+  // (6,7): two candidates 100 px apart (between the bins) -> unresolved
+  s.pairs.push_back(makeCandidate(s, 12, 14, base, "inliers_poorly_spread", 22));
+  s.pairs.push_back(makeCandidate(s, 13, 15, mul(translation(100, 0), base), "inliers_poorly_spread", 21));
+  // (8,9): single candidate
+  s.pairs.push_back(makeCandidate(s, 16, 18, base, "too_few_inliers", 9));
+  // (10,11): two agreeing independent candidates plus one contradicting outsider
+  s.pairs.push_back(makeCandidate(s, 20, 22, base, "inliers_poorly_spread", 26));
+  s.pairs.push_back(makeCandidate(s, 21, 23, base, "inliers_poorly_spread", 25));
+  s.pairs.push_back(makeCandidate(s, 20, 23, mul(translation(0, 700), base), "inliers_poorly_spread", 19));
+  // (0,2): only excluded pairs -> no_eligible_candidates
+  { PairResult r = makeCandidate(s, 0, 4, base, "scale_out_of_range", 30); s.pairs.push_back(r); }
+  { PairResult r = makeCandidate(s, 1, 5, base, "too_few_inliers", 5); s.pairs.push_back(r); }
+  { PairResult r = makeCandidate(s, 0, 5, base, "ransac_failed", 0); r.hasModel = false; s.pairs.push_back(r); }
+  // (everything else stays "not examined")
+
+  // evidence: image-local inlier keypoints, keyed by the (a,b) pair
+  EvidenceFn ev = [](const Session&, int a, int b, std::vector<cv::Point2f>& pa, std::vector<cv::Point2f>& pb) {
+    if (a == 4 && b == 6) { pa = pts({10, 20, 30}, 5); pb = pts({100, 110, 120}, 7); return true; }
+    if (a == 4 && b == 7) { pa = pts({10, 20, 30}, 5); pb = pts({500, 510, 520}, 7); return true; }   // same keypoints in image 4
+    if (a == 1 && b == 2) { pa = pts({700, 710}, 9); pb = pts({800, 810}, 9); return true; }
+    if (a == 1 && b == 3) { pa = pts({900, 910}, 9); pb = pts({800, 810}, 9); return true; }          // image 1: distinct keypoints
+    if (a == 20 && b == 23) return false;                                                               // evidence unavailable
+    pa = pts({float(a), float(a) + 1}, float(b)); pb = pts({float(b), float(b) + 1}, float(a));        // unique per pair
+    return true;
+  };
+  std::vector<PairResult> before = s.pairs;
+  GroupConsensusReport r = computeGroupConsensus(s, ConsensusOptions(), ev);
+  CHECK(r.referenceLength == 2000);
+
+  const GroupPairConsensus* g01 = findGP(r, 0, 1);
+  CHECK(g01 && g01->status == "consensus_independent" && g01->candidates.size() == 3);
+  CHECK(g01->clusters.size() == 1 && g01->clusters[0].members.size() == 3 && g01->clusters[0].independentMembers.size() >= 2);
+  CHECK(g01->reviewPriority == "high" && g01->mapCheck == "unavailable");
+  bool sawSharedImage = false;
+  for (auto& c : g01->comparisons) {
+    CHECK(c.klass == "compatible" && c.maxPx < 60);
+    if (c.sharesImage) sawSharedImage = true;
+  }
+  CHECK(sawSharedImage);
+  // 1-2 shares image 1 with 1-3 but with distinct keypoints; 1-2 and 0-2 share image 2 (no evidence overlap by construction)
+  for (auto& c : g01->comparisons) {
+    const auto& A = g01->candidates[c.i]; const auto& B = g01->candidates[c.j];
+    bool pair12_13 = (A.a == 1 && A.b == 2 && B.a == 1 && B.b == 3) || (A.a == 1 && A.b == 3 && B.a == 1 && B.b == 2);
+    if (pair12_13) CHECK(c.independence == "shared_image_distinct_keypoints" && c.sharedKeypoints == 0);
+  }
+
+  const GroupPairConsensus* g23 = findGP(r, 2, 3);
+  CHECK(g23 && g23->status == "consensus_dependent" && g23->clusters[0].independentMembers.size() == 1);
+  bool dep = false;
+  for (auto& c : g23->comparisons) if (c.independence == "shared_keypoints" && c.sharedKeypoints == 3) dep = true;
+  CHECK(dep && g23->reviewPriority == "medium");
+
+  const GroupPairConsensus* g45 = findGP(r, 4, 5);
+  CHECK(g45 && g45->status == "contradictory" && g45->repetitionRisk == "elevated" && g45->clusters.size() == 2);
+  CHECK(g45->comparisons.size() == 1 && g45->comparisons[0].klass == "contradictory" && g45->reviewPriority == "low");
+
+  const GroupPairConsensus* g67 = findGP(r, 6, 7);
+  CHECK(g67 && g67->status == "unresolved" && g67->comparisons[0].klass == "near" && g67->clusters.size() == 2);
+
+  const GroupPairConsensus* g89 = findGP(r, 8, 9);
+  CHECK(g89 && g89->status == "single_candidate" && g89->candidates.size() == 1 && g89->clusters.size() == 1);
+
+  const GroupPairConsensus* g1011 = findGP(r, 10, 11);
+  CHECK(g1011 && g1011->status == "consensus_with_contradictions" && g1011->reviewPriority == "medium");
+  bool unknown = false;
+  for (auto& c : g1011->comparisons) if (c.independence == "unknown") unknown = true;   // evidence for 20-23 was unavailable
+  CHECK(unknown);
+
+  const GroupPairConsensus* g02 = findGP(r, 0, 2);   // groups 0 and 2: pairs 0-4 (scale), 1-5 (few inliers), 0-5 (no model)
+  CHECK(g02 && g02->status == "no_eligible_candidates" && g02->candidates.empty());
+  CHECK(g02->implausibleGeometry == 1 && g02->belowMinInliers == 1 && g02->noModel == 1 && g02->crossGroupPairs == 4 && g02->notExamined == 1);
+
+  // the session is untouched: nothing accepted, no group changed
+  CHECK(s.pairs.size() == before.size());
+  for (size_t i = 0; i < before.size(); ++i) CHECK(samePairDecision(before[i], s.pairs[i]) && !s.pairs[i].accepted);
+  CHECK(s.align.comps.size() == 12 && s.align.compOf[2] == 1);
+
+  // determinism and JSON content
+  std::string j1 = groupConsensusJson(s, r), j2 = groupConsensusJson(s, computeGroupConsensus(s, ConsensusOptions(), ev));
+  CHECK(j1 == j2);
+  CHECK(j1.find("\"status\": \"consensus_independent\"") != std::string::npos);
+  CHECK(j1.find("No pair was accepted") != std::string::npos);
+  CHECK(countOf(j1, "\"status\": \"contradictory\"") == 1 && countOf(j1, "\"status\": \"single_candidate\"") == 1);
+
+  // a tighter compatibility bin changes only labels (here 6 px noise is still below 0.5% of 2000)
+  ConsensusOptions tight; tight.compatibleFrac = 0.005;
+  GroupConsensusReport rt = computeGroupConsensus(s, tight, ev);
+  CHECK(findGP(rt, 0, 1) && findGP(rt, 0, 1)->status == "consensus_independent");
+  return 0;
+}
+
+static int test_group_consensus_map() {
+  Session s = makeGroupSession(2);
+  // group 0 is placed on the map (identity, 1 map px per mosaic px); group 1 only has an unplaced direct match
+  s.compMap[0].localized = true; s.compMap[0].H = identity(); s.compMap[0].support = 2;
+  s.macros[2].mapLocalized = true; s.macros[2].mapInliers = 26; s.macros[2].toMap = translation(0, 905);   // group 1 origin at (0,905) on the map
+  s.pairs.push_back(makeCandidate(s, 0, 2, translation(0, 900), "inliers_poorly_spread", 25));    // 5 px from the map-implied placement
+  s.pairs.push_back(makeCandidate(s, 1, 3, translation(0, 900), "inliers_poorly_spread", 24));
+  EvidenceFn ev = [](const Session&, int a, int b, std::vector<cv::Point2f>& pa, std::vector<cv::Point2f>& pb) {
+    pa = pts({float(a), float(a) + 1}, float(b)); pb = pts({float(b), float(b) + 1}, float(a)); return true; };
+  GroupConsensusReport r = computeGroupConsensus(s, ConsensusOptions(), ev);
+  const GroupPairConsensus* g = findGP(r, 0, 1);
+  CHECK(g && g->status == "consensus_independent" && g->mapCheck == "consistent");
+  for (auto& c : g->candidates) CHECK(c.mapAvailable && c.mapDisagreementPx < 10);
+  // same candidates, but the map says group 1 is far away -> map_inconsistent, priority drops to medium
+  s.macros[2].toMap = translation(1500, 905);
+  GroupConsensusReport r2 = computeGroupConsensus(s, ConsensusOptions(), ev);
+  const GroupPairConsensus* g2 = findGP(r2, 0, 1);
+  CHECK(g2 && g2->mapCheck == "inconsistent" && g2->reviewPriority == "medium" && g2->status == "consensus_independent");
+  CHECK(groupConsensusJson(s, r2).find("unplaced_direct_match") != std::string::npos);
+  return 0;
+}
+
+static int test_group_consensus_output() {
+  Session s = makeGroupSession(2);
+  s.pairs.push_back(makeCandidate(s, 0, 2, translation(0, 900), "inliers_poorly_spread", 25));
+  s.pairs.push_back(makeCandidate(s, 1, 3, translation(0, 900), "inliers_poorly_spread", 24));
+  fs::path root = fs::temp_directory_path() / ("pcbmosaic_cons_" + std::to_string(getpid()));
+  fs::remove_all(root); fs::create_directories(root);
+  // evidence is re-derived with matchPair on the empty macros of this fake session: it is simply unavailable
+  { std::ofstream(root / "afile") << "x"; }
+  CHECK_THROWS(writeGroupConsensus(s, (root / "afile" / "sub").string()));          // output directory cannot be created
+  fs::create_directories(root / "blocked" / "group_consensus.json");
+  CHECK_THROWS(writeGroupConsensus(s, (root / "blocked").string()));                // the JSON file cannot be written
+  GroupConsensusResult ok = writeGroupConsensus(s, (root / "ok" / "nested").string());
+  CHECK(fs::is_regular_file(ok.jsonPath) && fs::file_size(ok.jsonPath) > 200);
+  std::string txt = readAll(ok.jsonPath);
+  CHECK(txt.find("\"evidence_available\": false") != std::string::npos);            // no descriptors -> evidence unavailable, reported
+  CHECK(txt.find("\"independence\": \"unknown\"") != std::string::npos);
+  CHECK(ok.report.groupPairs.size() == 1 && ok.report.groupPairs[0].status == "consensus_dependent");   // unknown evidence is never counted as independent
+  GroupConsensusResult again = writeGroupConsensus(s, (root / "ok" / "nested").string());
+  CHECK(readAll(again.jsonPath) == txt);
+  // a session without groups is refused instead of producing an empty "success"
+  Session empty;
+  CHECK_THROWS(computeGroupConsensus(empty));
+  fs::remove_all(root);
+  return 0;
+}
+
+static int test_group_consensus_preservation() {
+  // Real synthetic photos: split the (single) aligned group into two artificial groups, mark the true accepted pairs between
+  // them as rejected candidates and check that the default evidence provider (matchPair re-run) works and nothing else changes.
+  Dataset d = makeDataset("conspres");
+  Options o = baseOpts(d, "conspres");
+  Session real = analyze(o);
+  CHECK(real.align.comps.size() == 1 && real.macros.size() >= 4);
+  Session s = real;
+  const int n = int(s.macros.size());
+  s.align.comps.assign(2, {});
+  for (int i = 0; i < n; ++i) { int g = i < 2 ? 0 : 1; s.align.compOf[i] = g; s.align.comps[g].push_back(i); }
+  s.compMap.assign(2, CompPlacement());
+  int cross = 0;
+  for (auto& p : s.pairs)
+    if (s.align.compOf[p.a] != s.align.compOf[p.b] && p.accepted && p.hasModel) { p.accepted = false; p.reason = "inliers_poorly_spread"; ++cross; }
+  CHECK(cross >= 3);
+  std::vector<PairResult> before = s.pairs;
+  std::vector<Aff> gBefore = s.align.G;
+  GroupConsensusReport r = computeGroupConsensus(s);
+  const GroupPairConsensus* g = findGP(r, 0, 1);
+  CHECK(g && int(g->candidates.size()) == cross);
+  for (auto& c : g->candidates) CHECK(c.evidence && c.evidenceCount >= 8);          // real RANSAC inliers were retrieved
+  // all candidates come from the same global frame, so they imply (almost) the identity and must agree
+  for (auto& c : g->comparisons) CHECK(c.klass == "compatible");
+  CHECK(g->status == "consensus_independent" || g->status == "consensus_dependent");
+  // nothing in the session changed
+  CHECK(s.pairs.size() == before.size() && s.align.G.size() == gBefore.size());
+  for (size_t i = 0; i < before.size(); ++i) CHECK(samePairDecision(before[i], s.pairs[i]));
+  for (size_t i = 0; i < gBefore.size(); ++i) for (int k = 0; k < 6; ++k) CHECK(gBefore[i].val[k] == s.align.G[i].val[k]);
+  // the original single-group session has no cross-group pairs at all
+  CHECK(computeGroupConsensus(real).groupPairs.empty());
+  fs::remove_all(d.root);
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string t = argc > 1 ? argv[1] : "all";
   try {
@@ -496,6 +726,10 @@ int main(int argc, char** argv) {
     if (t == "pair_diagnostics_accounting" || t == "all") rc |= test_pair_diagnostics_accounting();
     if (t == "pair_diagnostics_errors" || t == "all") rc |= test_pair_diagnostics_errors();
     if (t == "pair_diagnostics_preservation" || t == "all") rc |= test_pair_diagnostics_preservation();
+    if (t == "group_consensus_logic" || t == "all") rc |= test_group_consensus_logic();
+    if (t == "group_consensus_map" || t == "all") rc |= test_group_consensus_map();
+    if (t == "group_consensus_output" || t == "all") rc |= test_group_consensus_output();
+    if (t == "group_consensus_preservation" || t == "all") rc |= test_group_consensus_preservation();
     std::cout << (rc ? "FAILED" : "PASSED") << " (" << t << ")\n";
     return rc;
   } catch (const std::exception& e) {
