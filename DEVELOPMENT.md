@@ -204,6 +204,27 @@ python3 tests/test_pcb_ocr.py "$FIXTURES/export_texts.xlsx" \
 
 The checker compares unique, trimmed, case-insensitive OCR strings against column J of `Text / Designator / TopOverlay` rows. Comments and duplicate reads do not count. This is a board-wide vocabulary smoke check, not a precision, recall or localization test: the XLSX does not identify which labels are visible in each macro, and Altium coordinates are not image pixels. Calibrate the minimum on a verified real run before enabling a CI gate. Default CTest and CI remain fixture-free. Exit status: 0 = threshold met, 1 = fewer matches, 2 = usage or input error (unreadable files, unsupported schema, malformed text items, legacy `.xls`).
 
+### PCB fixture sources (MM-019)
+
+Links, sizes and recorded hashes are in [docs/fixtures/sources.json](docs/fixtures/sources.json):
+
+- [PCB fixtures, RAR archive](https://drive.google.com/file/d/1gFmYzSfbDmClC4fKx8dQM0f8F6Mdc_RQ/view)
+- [PCB layout reference, JSON](https://drive.google.com/file/d/1EcyY8z4txhVJY11t_LCT8RAsnohn7nIC/view)
+
+Download into a directory outside the checkout; never commit the datasets. With `curl`, taking the URLs from the registry (Linux):
+
+```bash
+FIXTURES=/tmp/pcb-fixtures
+mkdir -p "$FIXTURES"
+url() { python3 -c 'import json,sys; print(json.load(open("docs/fixtures/sources.json"))["sources"][sys.argv[1]]["download_url"])' "$1"; }
+curl -fL "$(url pcb-layout-reference-v1)" -o "$FIXTURES/layout.json"
+curl -fL "$(url pcb-fixtures-v1)" -o "$FIXTURES/fixtures.rar"
+sha256sum "$FIXTURES/layout.json"                      # compare with sha256
+head -c 4096 "$FIXTURES/fixtures.rar" | sha256sum      # compare with prefix_4096_sha256
+```
+
+The layout is for **evaluation only**: it is not pixel ground truth and must not be an input to the algorithm. The prefix hash does not validate the whole archive; full integrity is pending. CI runs no network tests against these links.
+
 ## ۵. اجرای تست‌ها
 
 ```bash
