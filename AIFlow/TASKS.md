@@ -1,7 +1,18 @@
 # Tasks
 
-## MM-018 — CI and test infrastructure hardening
+## MM-019 — PCB fixture links (P0) and regression
 Status: Review
+Base branch / SHA: main at bf59da73f8bd5e8de90e8b2bc4e4b6858cee9ea3
+Actual checkout branch: main (extracted owner ZIP; changes uncommitted; no branch created)
+Recommended branch: docs/mm-019-fixture-links
+Scope (P0, in review): public fixture link registry docs/fixtures/sources.json and DEVELOPMENT.md download notes. The owner authorized publishing both links; this supersedes the private registry brief.
+Pending: MM-019 regression implementation (not started).
+Non-goals: product code, CI, vendored datasets, network tests in CI, full archive validation.
+Acceptance criteria: registry matches the brief verbatim; DEVELOPMENT.md links the registry and both view pages; layout marked evaluation only.
+Checks: JSON valid. Link and hash recheck SKIPPED (no network access to Drive); owner reports earlier external verification. CTest 18 passed, 1 skipped of 19 before and after.
+
+## MM-018 — CI and test infrastructure hardening
+Status: Done (PR #14, merge bf59da7; CI result not verified)
 Base branch / SHA: main at 92a5005ef39f03931c33abeefa5a9deecf3e0c73
 Actual checkout branch: feature/mm-018-ci-test-hardening (local, in the agent's fresh clone; not pushed)
 Recommended branch: feature/mm-018-ci-test-hardening
