@@ -202,7 +202,7 @@ python3 tests/test_pcb_ocr.py "$FIXTURES/export_texts.xlsx" \
   build-ocr/fixture-ocr/ocr.json --min-matches 1
 ```
 
-The checker compares unique, trimmed, case-insensitive OCR strings against column J of `Text / Designator / TopOverlay` rows. Comments and duplicate reads do not count. This is a board-wide vocabulary smoke check, not a precision, recall or localization test: the XLSX does not identify which labels are visible in each macro, and Altium coordinates are not image pixels. Calibrate the minimum on a verified real run before enabling a CI gate. Default CTest and CI remain fixture-free.
+The checker compares unique, trimmed, case-insensitive OCR strings against column J of `Text / Designator / TopOverlay` rows. Comments and duplicate reads do not count. This is a board-wide vocabulary smoke check, not a precision, recall or localization test: the XLSX does not identify which labels are visible in each macro, and Altium coordinates are not image pixels. Calibrate the minimum on a verified real run before enabling a CI gate. Default CTest and CI remain fixture-free. Exit status: 0 = threshold met, 1 = fewer matches, 2 = usage or input error (unreadable files, unsupported schema, malformed text items, legacy `.xls`).
 
 ## ۵. اجرای تست‌ها
 
@@ -213,6 +213,46 @@ ctest --test-dir build --output-on-failure      # همه
 ./build/pcb_tests alignment_roi                  # یک تست
 ```
 تست‌ها داده مصنوعی خودشان را می‌سازند و به عکس واقعی یا دانلود نیاز ندارند.
+
+### CI jobs and local equivalents (MM-018)
+
+All jobs run on `ubuntu-24.04` for pushes to `main` and `feature/**`, pull requests to `main`, and manual dispatch. Branch protection is not managed by the workflow: make new jobs required there if merges must depend on them.
+
+| Job | Content | Extra dependencies |
+|---|---|---|
+| `aiflow-delivery` | AIFlow tool tests; merge-diff validation on pull requests | none |
+| `build-test` | Release build with `PCB_WITH_OCR=OFF`, full CTest; `ocr_models` is **skipped** | OpenCV only |
+| `ocr-build-test` | Release build with `PCB_WITH_OCR=ON`, full CTest with the pinned models, then a strict inference check | network: `scripts/fetch-ocr-deps.sh` |
+| `ocr-checker-test` | CLI tests of `tests/test_pcb_ocr.py` on generated files | `openpyxl==3.1.5`, `et-xmlfile==2.0.0` |
+
+```bash
+# OCR job (Linux x86_64; also needs curl, ca-certificates, tar, unzip)
+sh scripts/fetch-ocr-deps.sh ocr-deps
+cmake -S . -B build-ocr -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCB_BUILD_TESTS=ON \
+  -DPCB_WITH_OCR=ON -DONNXRUNTIME_ROOT="$PWD/ocr-deps/onnxruntime"
+cmake --build build-ocr --parallel 2
+export PCB_OCR_MODELS="$PWD/ocr-deps/models"
+ctest --test-dir build-ocr --output-on-failure --no-tests=error
+set -o pipefail
+./build-ocr/pcb_tests ocr_models | tee ocr-models.log
+test "$(grep -c '^rotation ' ocr-models.log)" -eq 4
+
+# checker job (in a virtual environment)
+pip install openpyxl==3.1.5 et-xmlfile==2.0.0
+python3 -m unittest discover -s tests -p "test_pcb_ocr_checker.py" -v
+```
+
+**Skip versus fail.** In CTest, `ocr_models` exit 77 means skipped; this is expected without OCR. The OCR job must never skip it: it runs the test directly (77 fails the step) and requires the four `rotation` lines, because `pcb_tests` exits 0 for an unknown test name. Changing that output means updating the guard.
+
+**Troubleshooting.**
+
+- Failure in "Fetch pinned OCR dependencies": download or SHA-256 problem (GitHub releases or PyPI), not a test result. Re-run once; if a checksum differs, investigate and do not bypass it.
+- `SKIPPED: needs PCB_WITH_OCR=ON and PCB_OCR_MODELS`: stub build, or the variable is unset.
+- `OCR model not found` or `cannot load OCR models`: check `det.onnx` and `rec.onnx` in `PCB_OCR_MODELS`.
+- `libonnxruntime.so` not found: the build tree finds it through its RPATH; reconfigure if `ocr-deps` was moved.
+- A `CHECK failed` in `ocr_models` is a real inference result (at least 3 of 4 labels per rotation).
+
+The OCR job proves that the pinned models load and read rendered labels. It does not measure accuracy on PCB photos.
 
 ## ۶. برنامهٔ ادامهٔ توسعه (پیشنهادی؛ هر مورد یک feature branch)
 

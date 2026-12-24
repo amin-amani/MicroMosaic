@@ -1,7 +1,17 @@
 # Tasks
 
-## MM-017 — Validate real-fixture OCR against the Altium export
+## MM-018 — CI and test infrastructure hardening
 Status: Review
+Base branch / SHA: main at 92a5005ef39f03931c33abeefa5a9deecf3e0c73
+Actual checkout branch: feature/mm-018-ci-test-hardening (local, in the agent's fresh clone; not pushed)
+Recommended branch: feature/mm-018-ci-test-hardening
+Scope: OCR-enabled CI job with a strict inference check, CI job and CLI tests for the MM-017 checker, predictable exit 2 for its invalid inputs, explicit PCB_WITH_OCR=OFF in the core job.
+Non-goals: src/, CMake, model, schema or threshold changes; real-data runner; Windows matrix; AIFlow tooling changes.
+Acceptance criteria: Existing gates preserved; missing, skipped or failing real-model test cannot pass; checker behaviour covered; DEVELOPMENT.md section 5.
+Checks: CTest before and after: 18 passed, 1 skipped (default); 19/19 (OCR). Checker tests 12/12. actionlint passes. Workflow steps simulated locally; remote Actions not run.
+
+## MM-017 — Validate real-fixture OCR against the Altium export
+Status: Done (PR #13, merge 92a5005; main CI run 51583541839 concluded success; that run did not execute real OCR)
 Base branch / SHA: main at 5c60451a1004536511f47486242ea3fa8e9375ab
 Actual checkout branch: feature/mm-017-real-fixture-ocr (isolated clone)
 Recommended branch: feature/mm-017-real-fixture-ocr
