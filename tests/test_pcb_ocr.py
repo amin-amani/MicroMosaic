@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
-"""Compare real MicroMosaic OCR output with an Altium PCB List XLSX export."""
+"""Compare real MicroMosaic OCR output with an Altium PCB List XLSX export.
+
+Exit status: 0 = threshold met, 1 = fewer matches than --min-matches, 2 = usage or input error.
+"""
 import argparse
 import json
 from pathlib import Path
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile
 
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
+
+XLSX_HINT = "export a clean tabular .xlsx workbook"
 
 
 def normalize(value):
@@ -31,13 +39,26 @@ def main():
     parser.add_argument("ocr_json", type=Path)
     parser.add_argument("--min-matches", type=int, default=1)
     args = parser.parse_args()
-    expected = designators(args.xlsx)
+    if args.xlsx.suffix.lower() == ".xls":
+        parser.error(f"legacy .xls files are not supported; {XLSX_HINT}")
+    try:
+        expected = designators(args.xlsx)
+    # KeyError and ValueError are what openpyxl raises for missing or damaged workbook parts.
+    except (OSError, InvalidFileException, BadZipFile, ParseError, KeyError, ValueError) as error:
+        parser.error(f"cannot read workbook {args.xlsx} ({error}); {XLSX_HINT}")
     if not 1 <= args.min_matches <= len(expected):
         parser.error(f"--min-matches must be between 1 and {len(expected)}; check the XLSX export if empty")
-    with args.ocr_json.open(encoding="utf-8") as source:
-        report = json.load(source)
-    if report.get("schema_version") != 1 or not isinstance(report.get("texts"), list):
+    try:
+        with args.ocr_json.open(encoding="utf-8") as source:
+            report = json.load(source)
+    # ValueError covers invalid JSON and invalid UTF-8.
+    except (OSError, ValueError, RecursionError) as error:
+        parser.error(f"cannot read OCR JSON {args.ocr_json} ({error})")
+    if (not isinstance(report, dict) or type(report.get("schema_version")) is not int
+            or report["schema_version"] != 1 or not isinstance(report.get("texts"), list)):
         parser.error("expected MicroMosaic ocr.json schema version 1 with a texts array")
+    if not all(isinstance(item, dict) and isinstance(item.get("text"), str) for item in report["texts"]):
+        parser.error("every item of the texts array must be an object with a string 'text'")
     detected = {normalize(item["text"]) for item in report["texts"]} - {""}
     matches = sorted(expected & detected)
     print(f"Board designators: {len(expected)}; unique OCR strings: {len(detected)}")

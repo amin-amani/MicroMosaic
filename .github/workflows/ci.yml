@@ -48,8 +48,58 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build g++ libopencv-dev
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCB_BUILD_TESTS=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCB_BUILD_TESTS=ON -DPCB_WITH_OCR=OFF
       - name: Build
         run: cmake --build build --parallel 2
       - name: Run synthetic tests
         run: ctest --test-dir build --output-on-failure --no-tests=error
+  ocr-build-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OCR_DEPS: ${{ github.workspace }}/ocr-deps
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ libopencv-dev curl ca-certificates tar unzip
+      # A failure here is a download or checksum problem, not a test failure.
+      - name: Fetch pinned OCR dependencies (network)
+        run: sh scripts/fetch-ocr-deps.sh "$OCR_DEPS"
+      - name: Configure with OCR
+        run: >-
+          cmake -S . -B build-ocr -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCB_BUILD_TESTS=ON
+          -DPCB_WITH_OCR=ON -DONNXRUNTIME_ROOT="$OCR_DEPS/onnxruntime"
+      - name: Build
+        run: cmake --build build-ocr --parallel 2
+      - name: Run tests with the real models
+        shell: bash
+        run: |
+          export PCB_OCR_MODELS="$OCR_DEPS/models"
+          test -s "$PCB_OCR_MODELS/det.onnx"
+          test -s "$PCB_OCR_MODELS/rec.onnx"
+          ctest --test-dir build-ocr --output-on-failure --no-tests=error
+      # CTest reports exit 77 as "skipped", and pcb_tests exits 0 for an unknown test name. Run the model test
+      # directly and require the output of all four rotations, so a skipped or missing test cannot pass.
+      - name: Require real OCR inference
+        shell: bash
+        run: |
+          export PCB_OCR_MODELS="$OCR_DEPS/models"
+          ./build-ocr/pcb_tests ocr_models | tee ocr-models.log
+          test "$(grep -c '^rotation ' ocr-models.log)" -eq 4
+  ocr-checker-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned openpyxl
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check openpyxl==3.1.5 et-xmlfile==2.0.0
+      - name: Test the OCR export checker
+        run: '"$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -p "test_pcb_ocr_checker.py" -v'
