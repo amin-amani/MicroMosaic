@@ -189,6 +189,21 @@ Cost of the choice: an extra pinned binary dependency (ONNX Runtime 1.17.3, MIT)
 
 **Tests.** `ocr_geometry`, `ocr_pipeline` (fake models: boxes, crops, orientation), `ocr_json` need no model. `ocr_models` uses the real models and is skipped unless built with OCR and `PCB_OCR_MODELS` is set. Measured on a 4000x1800 synthetic pair: about 1.7 s per image and 244 MB more peak memory.
 
+### Optional real-photo OCR smoke test (MM-017)
+
+Extract the fixture archive outside Git (for example, in `/tmp/pcb-fixtures`). Use a map and macros of the same board side. Build with OCR and fetch the models as described in [README.md](README.md#ocr-optional); install `openpyxl` in the Python environment used by the checker.
+
+```bash
+FIXTURES=/tmp/pcb-fixtures
+./build-ocr/pcb-mosaic --map "$FIXTURES/map/map.jpg" \
+  --macros "$FIXTURES/macro-sample2" --output build-ocr/fixture-ocr \
+  --output-mode tiles --ocr --ocr-models ocr-deps/models
+python3 tests/test_pcb_ocr.py "$FIXTURES/export_texts.xlsx" \
+  build-ocr/fixture-ocr/ocr.json --min-matches 1
+```
+
+The checker compares unique, trimmed, case-insensitive OCR strings against column J of `Text / Designator / TopOverlay` rows. Comments and duplicate reads do not count. This is a board-wide vocabulary smoke check, not a precision, recall or localization test: the XLSX does not identify which labels are visible in each macro, and Altium coordinates are not image pixels. Calibrate the minimum on a verified real run before enabling a CI gate. Default CTest and CI remain fixture-free.
+
 ## ۵. اجرای تست‌ها
 
 ```bash

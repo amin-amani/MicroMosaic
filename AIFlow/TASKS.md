@@ -1,7 +1,17 @@
 # Tasks
 
-## MM-016 — OCR text extraction and orientation detection
+## MM-017 — Validate real-fixture OCR against the Altium export
 Status: Review
+Base branch / SHA: main at 5c60451a1004536511f47486242ea3fa8e9375ab
+Actual checkout branch: feature/mm-017-real-fixture-ocr (isolated clone)
+Recommended branch: feature/mm-017-real-fixture-ocr
+Scope: Add an opt-in OCR smoke checker for an external XLSX and MicroMosaic ocr.json.
+Non-goals: Default CI changes, PCB data in Git, geometry validation, OCR precision or recall.
+Acceptance criteria: Count unique exact designator matches after case and whitespace normalization; ignore comments; fail below the configured minimum.
+Checks: Synthetic XLSX/JSON positive and negative cases verified. Real fixtures and CTest not evaluated locally; see REPORT.md.
+
+## MM-016 — OCR text extraction and orientation detection
+Status: Done (PR #12, merge 5c60451; CI result not independently verified)
 Base branch / SHA: main at 6b04ced7159c128a27cf593a9228a6c6b901e6c9
 Actual checkout branch: feature/mm-016-ocr-text-extraction (local, in the agent's fresh clone; not pushed)
 Recommended branch: feature/mm-016-ocr-text-extraction
