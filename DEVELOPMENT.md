@@ -315,7 +315,9 @@ One-factor variants against `baseline` (ratio 0.85, spread gate 0.04, macro SIFT
 Notes:
 
 - `map_note` is only the last failed gate over the scales, not a trace.
-- Direct localization does not reseed OpenCV's RNG (pair matching does), so FLANN results depend on the images processed before. Removing one image can change the inlier counts of others. `--seeds` replicates every variant; treat only *stable gains* as candidates.
+- Seeded diagnostic runs map seed `0` to a valid nonzero OpenCV RNG state while recording the requested seed as `0`. `--seeds` replicates every variant; seed `0` is repeatable and is useful for confirming that a run has a stable RANSAC state. Other seeds are also accepted directly.
+- Direct localization pair matching may depend on processing order. Removing one image can change the inlier counts of others. Replicates help distinguish stable gains from run-to-run noise; treat only *stable gains* as candidates.
+- Every diagnostic process has a default timeout of 300 seconds. Use `--timeout SECONDS` to override it for a particular environment; timeout values must be positive. A timeout is an execution failure and records the variant log path.
 - The reference is used for hash checks and post-estimation evaluation only; the executable cannot receive it. Its centers may be derived from an earlier automated registration, so agreement is not independent ground truth.
 - The group table applies only the count rule (2 anchors, or 1 with 30 inliers) to the groups of one report. It does not test consistency or predict placement.
 

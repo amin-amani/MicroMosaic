@@ -84,7 +84,8 @@ def native_report_parity(path, baseline):
         mine = baseline[name]
         need(item.get('width') == mine['width'] and item.get('height') == mine['height'],
              'native report dimensions differ for ' + name)
-        for theirs, ours in (('map_localized_directly', 'direct'), ('map_inliers', 'inliers'), ('map_note', 'note')):
+        for theirs, ours in (('map_localized_directly', 'direct'), ('map_inliers', 'inliers'),
+                             ('map_rms_map_px', 'rms_map_px'), ('map_note', 'note')):
             if item.get(theirs) != mine[ours]:
                 mismatches.append({'name': name, 'field': ours, 'report': item.get(theirs), 'tool': mine[ours]})
     return data, mismatches
@@ -211,6 +212,7 @@ def run(args):
     except ValueError:
         raise Failure('--seeds must be integers') from None
     need(len(set(seeds)) == len(seeds) and all(s >= 0 for s in seeds), '--seeds must be distinct and >= 0')
+    need(math.isfinite(args.timeout) and args.timeout > 0, '--timeout must be a positive number')
 
     reference = reg.parse_reference(args.reference, args.reference_case) if args.reference else None
     inputs = reg.fingerprint(case)
@@ -232,9 +234,13 @@ def run(args):
         command += ['--seed', str(seed)] if seed is not None else []
         command += ['--threads', str(args.threads)] if args.threads is not None else []
         start = time.monotonic()
-        with open(out / 'raw' / (label + '.log'), 'wb') as log:
-            code = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                  check=False).returncode
+        log_path = out / 'raw' / (label + '.log')
+        try:
+            with open(log_path, 'wb') as log:
+                code = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                      check=False, timeout=args.timeout).returncode
+        except subprocess.TimeoutExpired:
+            raise Failure('%s timed out after %.1f seconds; see %s' % (label, args.timeout, log_path)) from None
         seconds = round(time.monotonic() - start, 2)
         need(code == 0, '%s exited with status %d; see %s' % (label, code, out / 'raw' / (label + '.log')))
         need(reg.fingerprint(case) == inputs, 'inputs changed during ' + label)
@@ -290,7 +296,8 @@ def run(args):
         'environment': {'opencv_version': native_data['opencv_version'], 'threads': native_data['threads'],
                         'diag_sha256': diag_sha, 'seeds': seeds},
         'parity': {'baseline_vs_native': parity(results['baseline'], native,
-                                                ('direct', 'inliers', 'note', 'transform_macro_to_map')),
+                                                ('direct', 'inliers', 'rms_map_px', 'note',
+                                                 'transform_macro_to_map')),
                    'native_report': report_mismatches},
         'reference_status': None if not args.reference else frame or 'evaluated after estimation',
         'variants': summaries,
@@ -361,6 +368,8 @@ def main(argv=None):
     one.add_argument('--case-id', default='case')
     one.add_argument('--variants', help='comma separated; default: all')
     one.add_argument('--seeds', default='1,2', help='RNG seed replicates of every variant ("" for none)')
+    one.add_argument('--timeout', type=float, default=300.0,
+                      help='seconds allowed for each diagnostic process (default: 300)')
     one.add_argument('--threads', type=int)
     one.add_argument('--reference')
     one.add_argument('--reference-case')

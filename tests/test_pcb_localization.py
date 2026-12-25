@@ -134,6 +134,35 @@ class Driver(Base):
         self.assertEqual(done.returncode, 2)
         self.assertIn('changed', done.stderr)
 
+    def test_native_report_rms_mismatch_is_reported(self):
+        native = self.tmp / 'native.json'
+        native.write_text(json.dumps({
+            'tool': 'pcb-mosaic', 'inputs': {'macro_count': 2},
+            'output': {'mode': 'single'}, 'alignment': {'model': 'similarity'},
+            'images': [
+                {'name': 'a.png', 'width': 11, 'height': 11, 'placed': True,
+                 'map_localized_directly': True, 'map_inliers': 40,
+                 'map_rms_map_px': 9.25, 'map_note': 'ok'},
+                {'name': 'b.png', 'width': 11, 'height': 11, 'placed': False,
+                 'map_localized_directly': False, 'map_inliers': 0,
+                 'map_rms_map_px': None, 'map_note': 'few_inliers'}],
+            'groups': [], 'hard_seams': [], 'warnings': [], 'pairs': []}))
+        reference = self.reference({'a.png': [10, 10], 'b.png': [13, 10]}, (100, 80), self.map, self.macros)
+        done = self.launch('out', '--reference', reference, '--reference-case', 'c',
+                           '--native-report', native)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        mismatches = json.loads((self.tmp / 'out' / 'results.json').read_text())['parity']['native_report']
+        self.assertIn({'name': 'a.png', 'field': 'rms_map_px', 'report': 9.25, 'tool': 1.0},
+                      mismatches)
+
+    def test_diagnostic_timeout_is_reported(self):
+        slow = self.tmp / 'slow-diag'
+        slow.write_text('#!%s\nimport time\ntime.sleep(5)\n' % sys.executable)
+        slow.chmod(0o755)
+        done = self.launch('timeout-out', '--timeout', '0.1', diag=slow)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn('timed out', done.stderr)
+
     def test_bad_inputs_and_collisions(self):
         reference = self.reference({'a.png': [1, 1], 'b.png': [2, 2]}, (100, 80), self.map, self.macros)
         (self.macros / 'b.png').write_bytes(b'changed')
@@ -241,6 +270,13 @@ class Executable(Base):
         self.assertEqual({a['gate'] for a in blank['attempts']}, {'too_few_keypoints'})
         self.assertEqual(loc.parity(first, native, ('direct', 'inliers', 'note', 'transform_macro_to_map')), [])
         keys = ('direct', 'inliers', 'note', 'transform_macro_to_map', 'winner')
+        self.assertEqual(loc.parity(first, second, keys), [])
+
+    def test_seed_zero_is_repeatable_and_nonzero(self):
+        first_data, first = self.diag('baseline', 'seed-zero-a.json', '--seed', '0')
+        second_data, second = self.diag('baseline', 'seed-zero-b.json', '--seed', '0')
+        self.assertEqual(first_data['seed'], 0)
+        keys = ('direct', 'inliers', 'note', 'rms_map_px', 'transform_macro_to_map')
         self.assertEqual(loc.parity(first, second, keys), [])
 
     def test_each_variant_changes_only_its_factor(self):

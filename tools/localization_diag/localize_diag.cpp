@@ -347,7 +347,7 @@ int main(int argc, char** argv) {
       return 2;
     }
     if (std::filesystem::exists(outPath)) throw UserError("output exists: " + outPath);
-    if (seed >= 0) cv::theRNG().state = uint64_t(seed);
+    if (seed >= 0) cv::theRNG().state = seed == 0 ? uint64_t(1) : uint64_t(seed);
     const auto files = listImages(o.macroDir);
     if (files.empty()) throw UserError("no macro images");
     auto t0 = std::chrono::steady_clock::now();
