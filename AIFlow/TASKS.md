@@ -1,24 +1,36 @@
 # Tasks
 
-## MM-024 — Gate delivery with strict ZIP preflight
+## MM-025 — Align AIFlow delivery docs and reconcile merged tasks
 Status: Review
+Base branch / SHA: main / `8a17507ebef0abee9defceed4fa7a01a93ea7fd6`.
+Actual checkout branch: main in an isolated clone.
+Recommended branch (proposal only): `docs/mm-025-delivery-contract`.
+Scope: documentation only; align delivery instructions with current tools and record verified merges.
+Next: owner reviews this documentation patch.
+
+## MM-024 — Gate delivery with strict ZIP preflight
+Status: Done
+Merge evidence: PR #21, first-parent main merge `8a17507ebef0abee9defceed4fa7a01a93ea7fd6`.
 Scope: Require publication metadata and verify the patch against the fetched base before changing the checkout. Keep legacy validate compatible.
 
 ## MM-023 — Package AIFlow executables for Windows
-Status: Review
+Status: Done
+Merge evidence: PR #20, first-parent main merge `304ddd269b0cf90be3eb03c749f0468446cf140d`.
 Base: main at 33b3404a6d6793d7a97f0c818f62baa838b96b59.
 Recommended branch: feature/mm-023-windows-executables.
 Scope: build and upload Windows CLI and installer only; keep Ubuntu CI unchanged and add no macOS or Windows test jobs.
 
 ## MM-022 — Make AIFlow delivery ZIP-only
-Status: Review
+Status: Done
+Merge evidence: PR #19, first-parent main merge `33b3404a6d6793d7a97f0c818f62baa838b96b59`.
 Base: main at 9d0de4043affeaabce5d0a7da948aa53eb563e6a.
 Recommended branch: docs/mm-022-zip-only-delivery.
 Scope: remove conflicting Bundle instructions and retire history export. No product or delivery wrapper changes.
-Next: owner reviews and validates the four-file ZIP before publishing.
+Historical pre-merge next step: owner review and ZIP validation before publication (superseded by the recorded merge).
 
 ## MM-020 — Real-dataset localization benchmark execution (phase B)
-Status: Review
+Status: Done
+Merge evidence: PR #18, first-parent main merge `9d0de4043affeaabce5d0a7da948aa53eb563e6a`.
 Base branch / SHA: main at 5c367620be5fd9b8cfb215705c49661e43e9c9ed (PR #17 merged; live clone matched)
 Actual checkout branch: feature/mm-020b-real-benchmark (fresh local clone of the public repo; no commit, push, PR or merge)
 Recommended branch: feature/mm-020-real-benchmark
@@ -29,7 +41,7 @@ Environment used for the real run: OpenCV 4.10.0 (local Debian-trixie libs), gcc
 Done: driver adapted to the real pcb_localization/pcb_regression API; 8 synthetic driver tests (both cases, hash failure before any run, no overwrite, subprocess error, raw completeness, ZIP hygiene, archive check); PowerShell wrapper with exit-code control and quoted paths; Persian Windows guide; CI step added; fixture and reference identity verified; real benchmark executed on both cases (native + 9 variants x 3 launches, one thread, OpenCV 4.10.0 local build).
 Real-run headline (counts only; detail in private results): both cases decision_eligible=true. macro-sample2 baseline 6/16 direct, best map_sift_unlimited 11/16 (5 gains, 4 stable) and ratio_075 10/16 (4 gains, 4 stable); macro-sample1 baseline 16/39, best map_sift_unlimited 32/39 (16 gains, 11 stable), ratio_075 29/39 (13 gains, 8 stable), affine_full 27/39 (11 gains, 6 stable, experimental).
 Checks: reference digest 2f681b85 matches sources.json; archive 22fe9dd7 (69123557 bytes) matches sources.json incl. recorded full hash; map, all 55 images and both name sets match the reference cases exactly (0 wrong). Tests before: pcb_localization 17/17 with real diag binary, pcb_regression 21/21, draft driver 2/2, delivery and AIFlow tools pass. Tests after: driver 8/8, unchanged suites pass, git diff --check clean, ci.yml YAML-valid. Not run: remote Actions, Windows, OCR build, Docker.
-Next: owner reviews the delivery ZIP and private results; MM-021 only with evidence and owner approval.
+Historical pre-merge next step: owner review of the delivery ZIP. Private result acceptance and any start of MM-021 remain separate owner decisions.
 
 ### MM-020 phase A — Localization benchmark and failure analysis
 Phase A status: Done (PR #17, merge 5c36762; verified against the live public repo on 2026-12-25)
