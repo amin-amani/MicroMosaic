@@ -52,9 +52,9 @@ Single sources of truth (do not duplicate their content elsewhere, link to them)
 5. Run the tests BEFORE and AFTER each change and report both.
 6. NEVER merge into `main` without the owner's explicit permission. Merges are `git merge --no-ff` (merge commit).
 7. Never push to a remote unless the owner explicitly asks and provides a safe way to authenticate.
-8. At the end of every step hand over a complete bundle (`git bundle create <file> --all`), check it with
-   `git bundle verify <file>`, and report: branch, commit hash(es), changed files, test results (before/after),
-   comparison with baseline `v0.1.0`, and `git status`.
+8. For an approved change, deliver only the four-file ZIP defined in `AIFlow/WORKFLOW.md`. Never attach Git history,
+   a repository snapshot or a separate Bundle. Put the branch, verified base SHA, changed files, before/after tests,
+   applicable comparison with `v0.1.0`, and checkout status in `REPORT.md`.
 9. Keep `DEVELOPMENT.md` current in the same branch as the change that makes it stale.
 10. Do not change algorithms unless the current step asks for it; propose the next roadmap item and wait for approval.
 
@@ -63,17 +63,13 @@ Real PCB photos or any images (`*.jpg *.png ...`), `input/`, `output/`, `build/`
 generated `report.json`/`manifest.json`, secrets (`.env`, keys, tokens). Check `git status` and `git ls-files`
 before each commit. If a small reference image is ever needed, ask first and add it with an explicit exception.
 
-## Restore from a bundle
+## Resume from the verified checkout
+Use an authorized clone or the owner's checkout and verify the requested branch, full base SHA and working tree.
+If access or the base is missing, ask for only what is missing. Do not reconstruct history from memory.
+For C++ changes, configure, build and test with OpenCV >= 4.4 with SIFT:
 ```bash
-git bundle verify <bundle>
-git clone <bundle> pcb-mosaic && cd pcb-mosaic
-git fetch origin '+refs/heads/*:refs/remotes/origin/*' --tags
-git branch -a; git tag                          # inspect everything
-git checkout -b <name> origin/<name>            # recreate a local branch when needed
-# build + tests (OpenCV >= 4.4 with SIFT; 4.6 used so far)
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build && ctest --test-dir build --output-on-failure
 ```
-Confirm all tests pass before changing anything. If the bundle is missing, say so; never reconstruct history from memory.
 
 ## Product requirements (do not break)
 - Map pixels never enter the output. Final rendering always reads the ORIGINAL macro files, never downscaled copies.

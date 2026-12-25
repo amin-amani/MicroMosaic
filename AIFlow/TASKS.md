@@ -1,5 +1,12 @@
 # Tasks
 
+## MM-022 — Make AIFlow delivery ZIP-only
+Status: Review
+Base: main at 9d0de4043affeaabce5d0a7da948aa53eb563e6a.
+Recommended branch: docs/mm-022-zip-only-delivery.
+Scope: remove conflicting Bundle instructions and retire history export. No product or delivery wrapper changes.
+Next: owner reviews and validates the four-file ZIP before publishing.
+
 ## MM-020 — Real-dataset localization benchmark execution (phase B)
 Status: Review
 Base branch / SHA: main at 5c367620be5fd9b8cfb215705c49661e43e9c9ed (PR #17 merged; live clone matched)
