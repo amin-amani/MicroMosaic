@@ -65,7 +65,7 @@ Use Git 2.31+ and Python 3.9+. On Windows substitute `py -3` for `python3`.
 
 ```sh
 git status --short --branch
-python3 AIFlow/bin/aiflow validate ../MM-005.zip
+python3 AIFlow/bin/aiflow preflight ../MM-005.zip
 python3 AIFlow/bin/aiflow check-patch ../changes.patch
 python3 tests/test_delivery.py
 python3 tests/test_aiflow_tools.py

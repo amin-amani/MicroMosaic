@@ -38,7 +38,7 @@ class Delivery(unittest.TestCase):
         self.git('restore', 'AIFlow')
         self.path = self.root / 'delivery'
 
-    def check(self, ok, raw=False, patch=None, extra=None, report='report', **meta):
+    def check(self, ok, raw=False, patch=None, extra=None, report='report', strict=False, **meta):
         patch = self.patch if patch is None else patch
         if raw:
             self.path.write_bytes(patch)
@@ -53,7 +53,7 @@ class Delivery(unittest.TestCase):
                 if extra:
                     z.writestr(extra, 'extra')
         before = self.git('status', '--porcelain')
-        cmd = [sys.executable, 'AIFlow/bin/aiflow', 'check-patch' if raw else 'validate', 'delivery']
+        cmd = [sys.executable, 'AIFlow/bin/aiflow', 'preflight' if strict else 'check-patch' if raw else 'validate', str(self.path)]
         result = sp.run(cmd, cwd=self.root, capture_output=True)
         self.assertEqual(result.returncode, 0 if ok else 1, result)
         self.assertIn(b'PASS:' if ok else b'FAIL:', result.stdout + result.stderr, result)
@@ -84,6 +84,17 @@ class Delivery(unittest.TestCase):
                     'docs/mm-123-' + 'x' * 256]:
             self.check(False, recommended_branch=bad)
         self.assertEqual(before, self.git('symbolic-ref', 'HEAD'))
+
+    def test_preflight(self):
+        dirty = self.path
+        self.path = self.root.parent / (self.root.name + '.zip')
+        self.addCleanup(self.path.unlink, missing_ok=True)
+        branch = dict(base_branch='main', recommended_branch='feature/mm-123-check')
+        self.check(True, strict=True, **branch)
+        self.check(False, strict=True, base_branch='main')
+        self.check(False, strict=True, **dict(branch, base_branch='release'))
+        dirty.touch()
+        self.check(False, strict=True, **branch)
 
     def test_archive(self):
         self.check(False, extra='../unexpected')

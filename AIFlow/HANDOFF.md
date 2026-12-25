@@ -1,5 +1,12 @@
 # MicroMosaic | Project Checkpoint
 
+Task: MM-024 — Strict ZIP preflight. Status: Review.
+Base: main at 304ddd269b0cf90be3eb03c749f0468446cf140d.
+Branch: feature/mm-024-delivery-preflight.
+Next: review the offline preflight tests and publish only with approval.
+
+## Previous checkpoint
+
 Task: MM-023 — Package AIFlow executables for Windows. Status: Review.
 Base: main at 33b3404a6d6793d7a97f0c818f62baa838b96b59 (PR #19 merged).
 Actual checkout: main in a disposable clone. Proposed branch: feature/mm-023-windows-executables.

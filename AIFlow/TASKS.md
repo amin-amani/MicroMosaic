@@ -1,5 +1,9 @@
 # Tasks
 
+## MM-024 — Gate delivery with strict ZIP preflight
+Status: Review
+Scope: Require publication metadata and verify the patch against the fetched base before changing the checkout. Keep legacy validate compatible.
+
 ## MM-023 — Package AIFlow executables for Windows
 Status: Review
 Base: main at 33b3404a6d6793d7a97f0c818f62baa838b96b59.

@@ -9,12 +9,17 @@ cd "${MM_REPO:-$(dirname "$(realpath "$0")")/../..}"
 [[ -f AIFlow/bin/aiflow ]] || fail 'Expected MicroMosaic root'
 clean(){ local status; status=$(git status --porcelain --untracked-files=all) || exit 1; [[ -z $status ]] || fail 'Working tree not clean. Check git status.'; }
 clean
-git switch main
-git pull --ff-only origin main
-clean
-head=$(git rev-parse HEAD)
-[[ $head == "$(git rev-parse FETCH_HEAD)" ]] || fail 'Local main differs from origin/main'
-python3 AIFlow/bin/aiflow validate "$d/input.zip"
+# Fetch objects first, but do not move the checkout or local main until the ZIP passes.
+git fetch --no-tags origin refs/heads/main
+head=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+python3 -B - "$d/input.zip" "$head" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, 'AIFlow/bin')
+from delivery import validate
+validate(Path.cwd(), Path(sys.argv[1]), True, strict=True, base_ref=sys.argv[2])
+PY
+git merge-base --is-ancestor refs/heads/main "$head" || fail 'Local main cannot fast-forward to origin/main'
 branch=$(python3 - "$d" "$head" <<'PY'
 import json,sys,zipfile,pathlib
 p=pathlib.Path(sys.argv[1])
@@ -29,16 +34,21 @@ with zipfile.ZipFile(p/'input.zip') as z:
 PY
 )
 git check-ref-format --branch "$branch" >/dev/null
+[[ -z $(git branch --list "$branch") ]] || fail 'Local branch exists'
 remote=$(git ls-remote --heads origin "refs/heads/$branch")
 [[ -z $remote ]] || fail 'Remote branch exists'
-git apply --index --check "$d/changes.patch"
 git apply --stat "$d/changes.patch"
 cat "$d/COMMIT_MESSAGE.txt"
 printf '\nReview patch: %s\nCreate %s, apply, commit and push to origin? Type yes: ' "$d/changes.patch" "$branch" > /dev/tty
 read -r answer < /dev/tty
 [[ $answer == yes ]] || fail 'Cancelled'
 clean
-[[ $(git rev-parse HEAD) == "$head" && $(git branch --show-current) == main ]] || fail 'Checkout changed'
+git merge-base --is-ancestor refs/heads/main "$head" || fail 'Local main changed'
+git switch main
+git merge --ff-only "$head"
+clean
+[[ $(git rev-parse HEAD) == "$head" ]] || fail 'Local main differs from validated origin/main'
+git apply --index --check "$d/changes.patch"
 git switch -c "$branch" "$head"
 git apply --index "$d/changes.patch"
 git --no-pager diff --cached --check
