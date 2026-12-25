@@ -39,9 +39,9 @@ def installed_version():
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('command', choices=['version','check-update','status','context','export','verify','check-patch','validate'])
 p.add_argument('delivery', nargs='?', help='Path to a patch or delivery ZIP')
-p.add_argument('--full', action='store_true', help='Include a verified Git bundle of ALL refs; sensitive!')
+p.add_argument('--full', action='store_true', help='Retired; never exports Git history')
 a = p.parse_args()
-if a.full and a.command != 'export': p.error('--full requires export')
+if a.full: p.error('--full is retired; use export for document-only context')
 sys.dont_write_bytecode = True
 if a.command in ('version', 'check-update'):
     if a.delivery: p.error('Unexpected file argument')
@@ -82,13 +82,5 @@ else:
                 path = root/name
                 if path.is_symlink(): p.error('Refusing symlink: '+name)
                 z.write(path,name)
-            if a.full:
-                bundle = out/'repository.bundle'
-                git('bundle','create',str(bundle),'--all')
-                git('bundle','verify',str(bundle))
-                z.write(bundle,bundle.name)
-                patch = sp.check_output(['git','diff','--no-ext-diff','--no-textconv','--binary','HEAD'],cwd=root)
-                if patch: z.writestr('pending.patch',patch)
-                print('ALL Git history and tracked edits included. Untracked source files NOT included.')
         print('Review for sensitive content before sharing. No upload performed.')
         print(archive)

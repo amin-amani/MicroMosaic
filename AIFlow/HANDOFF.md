@@ -1,5 +1,13 @@
 # MicroMosaic | Project Checkpoint
 
+Task: MM-022 — ZIP-only AIFlow delivery. Status: Review.
+Base: main at 9d0de4043affeaabce5d0a7da948aa53eb563e6a (PR #18 merged).
+Actual checkout: main in a disposable local clone. Proposed branch: docs/mm-022-zip-only-delivery.
+Change: align agent rules and workflow on a single ZIP and retire full-history export.
+Next: review the ZIP and publish only after approval. Benchmark follow-up MM-021 is not part of this change.
+
+## Previous checkpoint (historical)
+
 Task / status: MM-020 (phase B) — Review (real benchmark executed and decision-eligible on both cases; merge only with owner authorization). Do not start MM-021.
 Base branch / SHA: main at 5c367620be5fd9b8cfb215705c49661e43e9c9ed (PR #17 merged; verified against a fresh clone of the public repo on 2026-12-25).
 Actual checkout branch or detached HEAD: feature/mm-020b-real-benchmark (fresh local clone; no commit, push, PR or merge performed).
