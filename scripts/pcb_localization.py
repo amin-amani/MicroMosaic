@@ -105,10 +105,10 @@ def spread_of(values):
 def evaluate(reference, results, baseline):
     truth = {n: e['center'] for n, e in reference['images'].items()}
     pairs = reg.order_pairs(reference['rows'])
-    base_points = {n: center(m) for n, m in baseline.items() if m['direct']}
+    base_points = {n: center(m) for n, m in baseline.items() if m['direct'] and not m.get('error')}
     out = {}
     for variant, macros in results.items():
-        points = {n: center(m) for n, m in macros.items() if m['direct']}
+        points = {n: center(m) for n, m in macros.items() if m['direct'] and not m.get('error')}
         common = set(points) & set(base_points)
         order = {}
         for key, items in pairs.items():
@@ -270,23 +270,40 @@ def run(args):
     evaluation = evaluate(reference, results, results['baseline']) if reference and not frame else None
 
     def direct(macros):
-        return {n for n, m in macros.items() if m['direct']}
+        return {n for n, m in macros.items() if m['direct'] and not m.get('error')}
+
+    def invalid(macros):
+        return {n for n, m in macros.items() if m.get('error')}
 
     base = direct(results['baseline'])
-    base_any = base.union(*[direct(r) for r in replicates['baseline']])
+    base_replicate_valid = [direct(r) for r in replicates['baseline']]
+    base_any = base.intersection(*base_replicate_valid) if seeds else base
+    base_invalid = invalid(results['baseline']).union(
+        *[invalid(r) for r in replicates['baseline']])
     summaries = {}
     for variant in variants:
         mine = direct(results[variant])
-        always = mine.intersection(*[direct(r) for r in replicates[variant]])
+        replicate_valid = [direct(r) for r in replicates[variant]]
+        always = mine.intersection(*replicate_valid) if seeds else set()
+        invalid_union = invalid(results[variant]).union(
+            *[invalid(r) for r in replicates[variant]])
+        excluded = base_invalid.union(invalid_union)
         summaries[variant] = {
             'parameters': data[variant]['parameters'], 'changed_parameters': sorted(VARIANTS[variant]),
-            'seconds': seconds[variant], 'direct': sorted(mine), 'gains': sorted(mine - base),
-            'losses': sorted(base - mine), 'retained': sorted(mine & base),
-            'still_failed': sorted(set(names) - mine - base), 'stable_gains': sorted(always - base_any),
-            'unstable_across_seeds': sorted(mine.union(*[direct(r) for r in replicates[variant]]) - always),
+            'seconds': seconds[variant], 'direct': sorted(mine), 'gains': sorted(mine - base - excluded),
+            'losses': sorted(base - mine - excluded), 'retained': sorted(mine & base),
+            'still_failed': sorted(set(names) - mine - base),
+            'stable_gains': sorted(always - base_any - excluded),
+            'stability_status': 'evaluated' if seeds else 'not_evaluated',
+            'unstable_across_seeds': sorted(
+                mine.union(*replicate_valid) - always - excluded) if seeds else [],
+            'invalid_observations': sorted(invalid_union),
             'suspicious': sorted(n for n, m in results[variant].items() if m.get('suspicious_geometry')),
             'errors': sorted(n for n, m in results[variant].items() if m.get('error')),
             'reference': evaluation[variant] if evaluation else None}
+    baseline_native_parity = parity(results['baseline'], native,
+                                    ('direct', 'inliers', 'rms_map_px', 'note',
+                                     'transform_macro_to_map'))
     result = {
         'schema_version': 1, 'tool': 'pcb_localization', 'case_id': args.case_id,
         'scope': 'direct map localization only; not final placement or a production result',
@@ -295,10 +312,9 @@ def run(args):
                    'verified_against_reference': reference is not None},
         'environment': {'opencv_version': native_data['opencv_version'], 'threads': native_data['threads'],
                         'diag_sha256': diag_sha, 'seeds': seeds},
-        'parity': {'baseline_vs_native': parity(results['baseline'], native,
-                                                ('direct', 'inliers', 'rms_map_px', 'note',
-                                                 'transform_macro_to_map')),
+        'parity': {'baseline_vs_native': baseline_native_parity,
                    'native_report': report_mismatches},
+        'decision_eligible': not baseline_native_parity,
         'reference_status': None if not args.reference else frame or 'evaluated after estimation',
         'variants': summaries,
         'images': {n: {v: {k: results[v][n].get(k) for k in ('direct', 'inliers', 'note', 'rms_map_px')}

@@ -117,6 +117,41 @@ class Driver(Base):
         self.assertEqual(result['parity']['baseline_vs_native'], [])
         self.assertIn('not', (self.tmp / 'out' / 'summary.md').read_text())
 
+    def test_empty_seeds_disable_stability_evaluation(self):
+        done = self.launch('empty-seeds', '--seeds', '')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        result = json.loads((self.tmp / 'empty-seeds' / 'results.json').read_text())
+        for variant in result['variants'].values():
+            self.assertEqual(variant['stable_gains'], [])
+            self.assertEqual(variant['stability_status'], 'not_evaluated')
+
+    def test_per_image_errors_are_excluded_and_reported(self):
+        script = self.tmp / 'error-diag'
+        script.write_text(FAKE.replace("error=None, attempts=[]",
+                                        "error=('execution failed' if p.name == 'b.png' and variant == 'affine_full' else None), attempts=[]")
+                         % (sys.executable, False))
+        script.chmod(0o755)
+        done = self.launch('errors', diag=script)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        result = json.loads((self.tmp / 'errors' / 'results.json').read_text())
+        affine = result['variants']['affine_full']
+        self.assertEqual(affine['gains'], [])
+        self.assertEqual(affine['stable_gains'], [])
+        self.assertEqual(affine['invalid_observations'], ['b.png'])
+        self.assertEqual(affine['errors'], ['b.png'])
+
+    def test_native_baseline_mismatch_disables_decision_eligibility(self):
+        script = self.tmp / 'parity-diag'
+        script.write_text(FAKE.replace("note='ok' if good else 'few_inliers'",
+                                        "note='native mismatch' if variant == 'native' else ('ok' if good else 'few_inliers')")
+                         % (sys.executable, False))
+        script.chmod(0o755)
+        done = self.launch('parity', diag=script)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        result = json.loads((self.tmp / 'parity' / 'results.json').read_text())
+        self.assertNotEqual(result['parity']['baseline_vs_native'], [])
+        self.assertFalse(result['decision_eligible'])
+
     def test_reference_never_reaches_the_executable(self):
         results = []
         for index, x in enumerate((10, 70)):
