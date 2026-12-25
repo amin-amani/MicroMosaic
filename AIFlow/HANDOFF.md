@@ -1,12 +1,13 @@
 # MicroMosaic | Project Checkpoint
 
-Task / status: MM-019 P0 — Review, publish PCB fixture links. MM-019 regression implementation is pending.
-Base branch / SHA: main at bf59da73f8bd5e8de90e8b2bc4e4b6858cee9ea3.
-Actual checkout branch or detached HEAD: main (extracted owner ZIP, shallow clone; no commit or push).
-Recommended branch (proposal only): docs/mm-019-fixture-links.
-Applied vs proposed changes: MM-018 is Done (PR #14, merge bf59da7, verified from the merge commit on main; CI result not verified). MM-019 changes are proposed in changes.patch: docs/fixtures/sources.json, DEVELOPMENT.md, ledger.
-Pending files / patch: MM-019.zip outside Git. No bundle: the checkout is shallow.
-Decisions / blockers: Owner authorized publishing both Drive links, including the JSON whose original filename contains "private". No external registry or environment variable. No blocker.
-Tests before / after / baseline: CTest 18 passed + 1 skipped of 19 (ocr_models, OCR off) before and after; delivery, tool and checker (12/12) tests pass. Drive link and hash recheck skipped (no network access); owner reports earlier external verification. Full RAR integrity pending. OCR build and remote Actions NOT RUN. No comparison with v0.1.0: no product change and the tag is not in this checkout.
-Open context: MM-014 and MM-016 real-data evaluations remain unverified.
-Next action: Review changes.patch and apply it on docs/mm-019-fixture-links.
+Task / status: MM-019 — Review, report comparator, local regression runner and reference evaluator. Do not start MM-020.
+Base branch / SHA: main at 26c9412e20cf56644bc436e2f1ed7f7041d64044 (PR #15). MM-018 (PR #14) and MM-019-P0 (PR #15) are merged. The public fixture registry docs/fixtures/sources.json and its links are unchanged.
+Actual checkout branch or detached HEAD: main (fresh clone of the owner's complete bundle; no commit, push, PR or merge).
+Recommended branch (proposal only): feature/mm-019-local-regression.
+Applied vs proposed changes: all proposed in changes.patch: scripts/pcb_regression.py, tests/test_pcb_regression.py, .github/workflows/ci.yml, DEVELOPMENT.md, AIFlow/TASKS.md, AIFlow/HANDOFF.md.
+Pending files / patch: MM-019.zip and a history bundle of the clean base, both outside Git. The bundle does not contain the uncommitted work.
+Decisions / blockers: standard library only; typed settings allowlist; run record is run.json; reference metrics are N/A when the frame is ambiguous. No blocker.
+Limitations: proxies only, no text continuity or absolute accuracy. Compare mode cannot verify data identity or reference orientation. The runner test needs POSIX.
+Tests before / after / baseline: CTest 18 passed + 1 skipped of 19 (ocr_models, OCR off) before and after; delivery, AIFlow tool and checker (12) tests pass before and after; new tests 21/21. Native synthetic runs: v0.1.0 vs base gave identical metrics on one generated 6-image case. Private datasets not run (pending owner). OCR build and remote Actions not run.
+Compared with v0.1.0: scope is tooling and docs only; runtime on real data is unmeasured.
+Next action: review and apply the patch on feature/mm-019-local-regression, then follow DEVELOPMENT.md "Owner procedure": same-binary sanity check, then v0.1.0 vs new for the small and large datasets separately.

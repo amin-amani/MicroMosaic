@@ -1,7 +1,16 @@
 # Tasks
 
-## MM-019 — PCB fixture links (P0) and regression
+## MM-019 — Report comparator, local regression runner and reference evaluator
 Status: Review
+Base branch / SHA: main at 26c9412e20cf56644bc436e2f1ed7f7041d64044
+Actual checkout branch: main (fresh clone of the owner's bundle; changes uncommitted; no branch created)
+Recommended branch: feature/mm-019-local-regression
+Scope: scripts/pcb_regression.py (compare, run, optional human reference), tests/test_pcb_regression.py, CI job regression-tool-test, DEVELOPMENT.md.
+Non-goals: src/, CMake, report schema, algorithms, thresholds, OCR/CAD, AIFlow tooling, private data.
+Acceptance criteria: offline comparison and two-build run with deterministic JSON; exit 0/1/2; lost-placement gate; optional reference diagnostics; synthetic tests in CI.
+Checks: CTest before and after 18 passed, 1 skipped of 19; new tests 21/21; native synthetic runs (v0.1.0 vs base) done. Private dataset validation pending owner run. Remote CI not run.
+
+Earlier phase P0 (PCB fixture links): Done (PR #15, merge 26c9412); docs/fixtures/sources.json unchanged.
 Base branch / SHA: main at bf59da73f8bd5e8de90e8b2bc4e4b6858cee9ea3
 Actual checkout branch: main (extracted owner ZIP; changes uncommitted; no branch created)
 Recommended branch: docs/mm-019-fixture-links

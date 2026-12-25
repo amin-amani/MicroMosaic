@@ -103,3 +103,19 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check openpyxl==3.1.5 et-xmlfile==2.0.0
       - name: Test the OCR export checker
         run: '"$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -p "test_pcb_ocr_checker.py" -v'
+  regression-tool-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Synthetic inputs and a fake executable only. Zero tests or any skipped test fails the step.
+      - name: Test the regression tool
+        run: |
+          python3 - <<'PY'
+          import sys, unittest
+          suite = unittest.defaultTestLoader.discover('tests', pattern='test_pcb_regression.py')
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          sys.exit(0 if result.testsRun > 0 and result.wasSuccessful() and not result.skipped else 1)
+          PY

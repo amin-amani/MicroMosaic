@@ -204,6 +204,77 @@ python3 tests/test_pcb_ocr.py "$FIXTURES/export_texts.xlsx" \
 
 The checker compares unique, trimmed, case-insensitive OCR strings against column J of `Text / Designator / TopOverlay` rows. Comments and duplicate reads do not count. This is a board-wide vocabulary smoke check, not a precision, recall or localization test: the XLSX does not identify which labels are visible in each macro, and Altium coordinates are not image pixels. Calibrate the minimum on a verified real run before enabling a CI gate. Default CTest and CI remain fixture-free. Exit status: 0 = threshold met, 1 = fewer matches, 2 = usage or input error (unreadable files, unsupported schema, malformed text items, legacy `.xls`).
 
+### Before/after regression comparison (MM-019)
+
+`scripts/pcb_regression.py` (Python 3.9+, standard library only) answers: which images were lost or recovered, and what changed in coverage, fit and seam counts. It is a local diagnostic tool. It never builds, fetches or downloads anything and never changes the product. All paths below are fictitious; keep cases, outputs and results outside the repository.
+
+**Offline comparison** of two existing native `report.json` files (no binary, images or network):
+
+```bash
+python3 scripts/pcb_regression.py compare \
+  --baseline /data/runs/old/report.json --candidate /data/runs/new/report.json \
+  --json-out /data/results/old-vs-new.json
+```
+
+`--json-out` must be a new file. Images are matched by name. Different map sizes, image sets or image sizes are rejected. Matching names and sizes do **not** prove identical data or settings.
+
+**Case file** for running two local builds (paths are relative to the case file):
+
+```json
+{
+  "version": 1,
+  "case_id": "board-small",
+  "map": "map.jpg",
+  "macros": "macros",
+  "settings": {"output_mode": "tiles", "max_memory_mb": 4096}
+}
+```
+
+Allowed settings: `output_mode`, `model`, `scale`, `max_memory_mb`, `tile_size`, `tile_margin`, `work_size`, `max_features`, `blend_width`, `hard_seam_px`, `roi` (`[x, y, width, height]`) and `experimental_group_bridging`. Unknown keys are rejected. An omitted setting uses each binary's own default, so a changed default is part of what you measure.
+
+**Same-binary sanity check** (run this first; any difference is run-to-run noise or a problem):
+
+```bash
+python3 scripts/pcb_regression.py run --case /data/cases/board-small/case.json \
+  --baseline-bin /data/builds/new/pcb-mosaic --candidate-bin /data/builds/new/pcb-mosaic \
+  --out /data/results/sanity-small
+```
+
+**Two-build run**, with the lost-placement gate and the optional human reference:
+
+```bash
+python3 scripts/pcb_regression.py run --case /data/cases/board-small/case.json \
+  --baseline-bin /data/builds/v0.1.0/pcb-mosaic --candidate-bin /data/builds/new/pcb-mosaic \
+  --out /data/results/small-v010-vs-new --fail-on-lost-placement \
+  --reference /data/fixtures/layout.json --reference-case case-small
+```
+
+`--out` must not exist. Layout:
+
+```text
+OUT/run.json          status, failed stage, commands, exit codes, binary SHA-256, settings, input fingerprint
+OUT/comparison.json   versioned result (deterministic for identical inputs and reports)
+OUT/comparison.txt    the same result for reading
+OUT/baseline/         stdout.log, stderr.log, output/ (native report and images)
+OUT/candidate/        the same
+```
+
+`run.json`, the logs and the native reports contain local paths; treat the whole folder as private.
+
+**Verdict and exit status.** `verdict.placement` is `unchanged`, `losses`, `recoveries` or `mixed`. `verdict.gate` is `off`, `passed` or `failed`. Exit 0 means a valid comparison, not an improvement. Exit 1 occurs only with `--fail-on-lost-placement`, when any previously placed image is now unplaced (even if the total is unchanged or higher); results are written first. Exit 2 means usage, input, execution or incomparable data. There are no quality thresholds and no baseline is updated.
+
+Deltas are candidate minus baseline; coverage deltas are percentage points. `comparable` is `yes`, `caution` or `no`. A missing or not computed metric is `null` with a reason, never zero. Fewer seams or a lower RMS after losing images is not automatically better. `rms_affine_px` is a diagnostic fit, not necessarily the selected model. Equal placed counts do not prove equal placement, and **visual silkscreen review remains necessary**.
+
+**Human layout reference** (`--reference` with `--reference-case`, optional, evaluation only; see the registry below). It is never passed to the product. The schema is `version` 1, `map.sha256`, `map_size`, and per case `rows` (image names, `null` for an empty slot) and `images[name]` with `sha256` and `center_map_px`. Names must equal the report's image names exactly. For each placed image, the center `((w-1)/2, (h-1)/2)` is mapped with `transform_macro_to_output` and then `map = map_origin + output / output_px_per_map_px`. Results:
+
+- expected but unplaced images, recoveries and losses;
+- median and maximum center deviation in map px and the worst names, with deltas over images placed by both builds;
+- order violations for same-row pairs (x), different-row pairs (y), and immediate horizontal and vertical grid neighbors (never across a `null`). `reference_self_order` shows the same check on the reference centers.
+
+In `run` mode the raw map and macro SHA-256 are verified before launch. In `compare` mode content identity is unverified and the reference is assumed to use the report map's raw pixel frame (the product ignores EXIF orientation). Metrics are `null` with a reason when `output_to_map` is not valid, or when the map's EXIF orientation leaves the frame ambiguous (2, 3, 4, a square map with 5 to 8, or an unreadable format such as WebP). Centers are approximate. Agreement does not prove correct placement, seam quality or text continuity, and an empty slot says nothing about board coverage.
+
+**Owner procedure.** Download fixtures outside the checkout (below). Make one case folder per dataset (small and large) and run each separately, with its own `--out`: first the same-binary sanity check, then the two-build run, then inspect both mosaics visually. Use the same machine, OpenCV version and settings for both builds. Results can differ across machines, library versions and thread scheduling; the input check detects changes between stages, not every change made and undone during one.
+
 ### PCB fixture sources (MM-019)
 
 Links, sizes and recorded hashes are in [docs/fixtures/sources.json](docs/fixtures/sources.json):
@@ -234,6 +305,14 @@ ctest --test-dir build --output-on-failure      # همه
 ./build/pcb_tests alignment_roi                  # یک تست
 ```
 تست‌ها داده مصنوعی خودشان را می‌سازند و به عکس واقعی یا دانلود نیاز ندارند.
+
+### Regression tool tests (MM-019)
+
+```bash
+python3 -m unittest discover -s tests -p "test_pcb_regression.py" -v
+```
+
+Synthetic data and a fake executable only (POSIX; the runner tests are skipped elsewhere). CI job `regression-tool-test` fails on zero tests or any skip.
 
 ### CI jobs and local equivalents (MM-018)
 
