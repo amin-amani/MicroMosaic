@@ -1,5 +1,24 @@
 # MicroMosaic | Project Checkpoint
 
+Task: MM-025 — Align AIFlow delivery docs and reconcile merged tasks.
+Status: Review
+Base branch / SHA: main / `8a17507ebef0abee9defceed4fa7a01a93ea7fd6`.
+Actual checkout branch: main in an isolated clone.
+Recommended branch (proposal only): `docs/mm-025-delivery-contract`.
+Scope: four AIFlow documents only; no tool, test, CI or product changes.
+Checks: verified first-parent merge evidence and CLI help; see REPORT.md for local tests and final clean-base ZIP checks. Hosted CI and Windows artifacts were not verified.
+Next: owner reviews this documentation patch. Private benchmark acceptance and MM-021 remain separate owner decisions.
+
+Verified prior merges on main:
+- MM-024: PR #21, `8a17507ebef0abee9defceed4fa7a01a93ea7fd6`; original patch base was `304ddd269b0cf90be3eb03c749f0468446cf140d`.
+- MM-023: PR #20, `304ddd269b0cf90be3eb03c749f0468446cf140d`.
+- MM-022: PR #19, `33b3404a6d6793d7a97f0c818f62baa838b96b59`.
+- MM-020 phase B: PR #18, `9d0de4043affeaabce5d0a7da948aa53eb563e6a`.
+
+## Historical handoffs (not active instructions)
+
+The recorded pre-merge statuses and publish instructions below are retained for history and superseded by the verified merges above.
+
 Task: MM-024 — Strict ZIP preflight. Status: Review.
 Base: main at 304ddd269b0cf90be3eb03c749f0468446cf140d.
 Branch: feature/mm-024-delivery-preflight.

@@ -51,27 +51,37 @@ For each task deliver a ZIP outside Git with exactly four regular files at its r
 - `changes.patch`: standard Git diff against the clean base, including new files.
 - `REPORT.md`: nonempty UTF-8; state scope, actual checks, skipped tests and risks.
 - `COMMIT_MESSAGE.txt`: nonempty UTF-8 proposed message following commit_template.txt.
-- `manifest.json`: UTF-8 object with `task` (e.g. `MM-005`), mandatory `base_commit`
-  (full Git HEAD) and `sha256` (lowercase hex digest of the exact patch bytes).
-  Include `base_branch` when known (short Git name, not `HEAD`, `refs/...` or a
-  leading dash) and `recommended_branch` for the distinct task suggestion above.
-  Both are optional printable strings of up to 255 characters. Legacy ZIPs remain
-  valid. Preflight checks syntax and task ID, not ref existence, checkout equality
-  or ancestry. It does not create or switch branches.
+- `manifest.json`: UTF-8 object with `task` (`MM-` followed by at least three ASCII digits), `base_commit` (the exact full SHA of the checked base), and `sha256` (lowercase SHA-256 of the exact patch bytes). For new deliveries also require `base_branch: main` and a distinct `recommended_branch` of at most 255 characters: `feature/` or `docs/`, the exact lowercase task ID, and a lowercase ASCII alphanumeric slug separated by single hyphens.
+
+Example for a new delivery (replace both SHA placeholders before use):
+
+```json
+{
+  "task": "MM-025",
+  "base_branch": "main",
+  "base_commit": "<full-base-commit-sha>",
+  "recommended_branch": "docs/mm-025-delivery-contract",
+  "sha256": "<lowercase-sha256-of-changes.patch>"
+}
+```
+
+- `validate ZIP` is for legacy compatibility. It checks against `HEAD`; both branch fields are optional but validated if present. It does not enforce a clean working tree.
+- `preflight ZIP` is for new deliveries. It requires both branch fields as specified above and a clean checkout, including untracked files. `base_commit` must exactly match `HEAD`. The active branch need not be `main`: a clean detached checkout at the pinned SHA works. It does not verify branch existence or ancestry.
+- `bash AIFlow/bin/deliver ZIP` is a separate publication workflow. It requires a clean checkout and fetches `origin/main`, then performs strict checks against the fetched SHA before changing branches or advancing local `main`. It checks that local `main` can fast-forward and that the proposed branch is absent locally and remotely. Only after the owner types `yes` does it switch to `main`, fast-forward to the checked SHA, check application against the local index, and attempt to create the task branch, apply the patch, commit and push. Fetch can update Git metadata even if delivery stops; there is no automatic rollback after a mutation.
 
 Update the `## MM-xxx` ledger section with `Status: Review` or `Status: Blocked`
-and mention the same task in a new HANDOFF.md line. Blocked is not approval.
+and mention the same task in a new HANDOFF.md line. Put the status on its own line, exactly `Status: Review` or `Status: Blocked` for new deliveries. Blocked is not approval.
 Use Git 2.31+ and Python 3.9+. On Windows substitute `py -3` for `python3`.
 
 ```sh
 git status --short --branch
-python3 AIFlow/bin/aiflow preflight ../MM-005.zip
+python3 AIFlow/bin/aiflow preflight ../MM-025.zip
 python3 AIFlow/bin/aiflow check-patch ../changes.patch
 python3 tests/test_delivery.py
 python3 tests/test_aiflow_tools.py
 ```
 
-Preflight checks HEAD in a temporary index, not pending edits. Start clean. Never run
+`preflight`, `validate`, and `check-patch` check patch application in a temporary Git index, not against pending edits. Keep the archive outside the checkout. A `PASS` confirms the package and patch checks for the selected base; it does not approve the patch, run product tests, establish provenance, or authorize publication. Never run
 scripts shipped inside a ZIP. Inspect all changes, especially tools and workflows;
 apply only the reviewed patch once. No ZIP is automatically uploaded or committed.
 CI tests the ZIP validator on synthetic deliveries and checks every PR's proposed
