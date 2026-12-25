@@ -53,6 +53,17 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Run synthetic tests
         run: ctest --test-dir build --output-on-failure --no-tests=error
+      # Synthetic data only. Zero tests or any skipped test fails the step.
+      - name: Build and test the localization benchmark
+        run: |
+          cmake -S tools/localization_diag -B build-diag -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-diag --parallel 2
+          PCB_LOCALIZE_DIAG="$PWD/build-diag/pcb-localize-diag" python3 - <<'PY'
+          import sys, unittest
+          suite = unittest.defaultTestLoader.discover('tests', pattern='test_pcb_localization.py')
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          sys.exit(0 if result.testsRun > 0 and result.wasSuccessful() and not result.skipped else 1)
+          PY
   ocr-build-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
