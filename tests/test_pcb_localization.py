@@ -139,6 +139,22 @@ class Driver(Base):
         self.assertEqual(affine['stable_gains'], [])
         self.assertEqual(affine['invalid_observations'], ['b.png'])
         self.assertEqual(affine['errors'], ['b.png'])
+        self.assertNotIn('b.png', affine['still_failed'])
+
+    def test_baseline_replicate_success_prevents_stable_gain(self):
+        script = self.tmp / 'replicate-diag'
+        source = FAKE.replace(
+            "good = p.name == 'a.png' and variant != 'ratio_075' or p.name == 'b.png' and variant == 'affine_full'",
+            "good = (p.name == 'a.png' and variant != 'ratio_075' or "
+            "p.name == 'b.png' and (variant == 'affine_full' or "
+            "variant == 'baseline' and '--seed' in args and value('--seed') == '1'))")
+        script.write_text(source % (sys.executable, False))
+        script.chmod(0o755)
+        done = self.launch('replicates', '--seeds', '1,2', diag=script)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        result = json.loads((self.tmp / 'replicates' / 'results.json').read_text())
+        self.assertEqual(result['variants']['affine_full']['stable_gains'], [])
+        self.assertIn('b.png', result['variants']['affine_full']['gains'])
 
     def test_native_baseline_mismatch_disables_decision_eligibility(self):
         script = self.tmp / 'parity-diag'

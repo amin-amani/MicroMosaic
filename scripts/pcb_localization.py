@@ -277,7 +277,7 @@ def run(args):
 
     base = direct(results['baseline'])
     base_replicate_valid = [direct(r) for r in replicates['baseline']]
-    base_any = base.intersection(*base_replicate_valid) if seeds else base
+    base_any = base.union(*base_replicate_valid)
     base_invalid = invalid(results['baseline']).union(
         *[invalid(r) for r in replicates['baseline']])
     summaries = {}
@@ -292,7 +292,7 @@ def run(args):
             'parameters': data[variant]['parameters'], 'changed_parameters': sorted(VARIANTS[variant]),
             'seconds': seconds[variant], 'direct': sorted(mine), 'gains': sorted(mine - base - excluded),
             'losses': sorted(base - mine - excluded), 'retained': sorted(mine & base),
-            'still_failed': sorted(set(names) - mine - base),
+            'still_failed': sorted(set(names) - mine - base - excluded),
             'stable_gains': sorted(always - base_any - excluded),
             'stability_status': 'evaluated' if seeds else 'not_evaluated',
             'unstable_across_seeds': sorted(
