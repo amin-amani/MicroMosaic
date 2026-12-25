@@ -1,0 +1,12 @@
+# Opt-in diagnostic tool (MM-020). Not part of the product build: configure this directory on its own.
+cmake_minimum_required(VERSION 3.16)
+project(pcb_localize_diag LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs features2d calib3d flann)
+add_executable(pcb-localize-diag localize_diag.cpp)
+target_include_directories(pcb-localize-diag PRIVATE ../../src ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(pcb-localize-diag PRIVATE ${OpenCV_LIBS})

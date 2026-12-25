@@ -275,6 +275,52 @@ In `run` mode the raw map and macro SHA-256 are verified before launch. In `comp
 
 **Owner procedure.** Download fixtures outside the checkout (below). Make one case folder per dataset (small and large) and run each separately, with its own `--out`: first the same-binary sanity check, then the two-build run, then inspect both mosaics visually. Use the same machine, OpenCV version and settings for both builds. Results can differ across machines, library versions and thread scheduling; the input check detects changes between stages, not every change made and undone during one.
 
+### Direct localization benchmark (MM-020)
+
+Opt-in diagnostics; the product, its defaults and its report are unchanged. `tools/localization_diag` includes `src/analysis.cpp`, so loading, preprocessing, SIFT, matching and the similarity fit are the product's code; only the multiscale loop is mirrored to record every attempt. Variant `native` calls the unmodified `analyzeMacro()`; the report states whether the traced `baseline` equals it. Results describe **direct map localization only**, not final placement.
+
+Build and test (Linux; needs OpenCV 4):
+
+```bash
+cmake -S tools/localization_diag -B /tmp/pcb-diag -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/pcb-diag
+PCB_LOCALIZE_DIAG=/tmp/pcb-diag/pcb-localize-diag python3 -m unittest discover -s tests -p "test_pcb_localization.py" -v
+```
+
+Synthetic example: the `Executable` tests in that file generate a textured map, 2x crops of it (known scale 0.5) and a blank image.
+
+Real case (all paths fictitious; keep everything outside the repository):
+
+```bash
+python3 scripts/pcb_localization.py run --diag /tmp/pcb-diag/pcb-localize-diag \
+  --map /data/fx/map/map.jpg --macros /data/fx/macro-sample2 --case-id sample2 \
+  --reference /data/fx/layout.json --reference-case macro-sample2 \
+  --native-report /data/runs/sample2/report.json --out /data/results/loc-sample2
+python3 scripts/pcb_localization.py inventory --report /data/runs/sample2/report.json \
+  --out /data/results/inventory-sample2.json
+```
+
+Windows (Visual Studio generator, OpenCV installed):
+
+```powershell
+cmake -S tools/localization_diag -B C:\work\pcb-diag -DOpenCV_DIR=C:\opencv\build
+cmake --build C:\work\pcb-diag --config Release
+python scripts\pcb_localization.py run --diag C:\work\pcb-diag\Release\pcb-localize-diag.exe --map C:\data\fx\map\map.jpg --macros C:\data\fx\macro-sample2 --reference C:\data\fx\layout.json --reference-case macro-sample2 --case-id sample2 --out C:\data\results\loc-sample2
+```
+
+Outputs: `results.json` (versioned), `summary.md` (aggregate, per-image matrix, anchors per group) and `raw/` (every attempt per scale; units are map px, unavailable values are `null`).
+
+One-factor variants against `baseline` (ratio 0.85, spread gate 0.04, macro SIFT 2500, map SIFT 6000 on a map capped at 3000 px, CLAHE 2.0/8x8 on map and macros, similarity, RANSAC 4000/0.999): `macro_sift_unlimited`, `ratio_075`, `clahe_off`, `clahe_clip4` (CLAHE is already part of the baseline), `affine_full` (experimental, not native acceptance; rejects reflected models and anisotropy above 4, flags above 1.15), `ransac_budget` (40000 iterations with confidence 0.99999, changed together because the lower confidence ends early), `map_sift_unlimited`, `map_full_res`.
+
+Notes:
+
+- `map_note` is only the last failed gate over the scales, not a trace.
+- Seeded diagnostic runs map seed `0` to a valid nonzero OpenCV RNG state while recording the requested seed as `0`. `--seeds` replicates every variant; seed `0` is repeatable and is useful for confirming that a run has a stable RANSAC state. Other seeds are also accepted directly.
+- Direct localization pair matching may depend on processing order. Removing one image can change the inlier counts of others. Replicates help distinguish stable gains from run-to-run noise; treat only *stable gains* as candidates.
+- Every diagnostic process has a default timeout of 300 seconds. Use `--timeout SECONDS` to override it for a particular environment; timeout values must be positive. A timeout is an execution failure and records the variant log path.
+- The reference is used for hash checks and post-estimation evaluation only; the executable cannot receive it. Its centers may be derived from an earlier automated registration, so agreement is not independent ground truth.
+- The group table applies only the count rule (2 anchors, or 1 with 30 inliers) to the groups of one report. It does not test consistency or predict placement.
+
 ### PCB fixture sources (MM-019)
 
 Links, sizes and recorded hashes are in [docs/fixtures/sources.json](docs/fixtures/sources.json):

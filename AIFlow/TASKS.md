@@ -1,7 +1,18 @@
 # Tasks
 
+## MM-020 — Localization benchmark and failure analysis
+Status: Blocked
+Base branch / SHA: main at d339f9f6f2f1346cd17c950ef94a7c03939460c2 (PR #16)
+Actual checkout branch: main (fresh clone of the owner's bundle; changes uncommitted; no branch created)
+Recommended branch: feature/mm-020-localization-benchmark
+Scope: tools/localization_diag (opt-in executable), scripts/pcb_localization.py, tests, CI step, DEVELOPMENT.md.
+Non-goals: production algorithms, thresholds, defaults, report schema, recovery, OCR/CAD, stitching, MM-021.
+Blocker: the fixture photos are not in the input and Google Drive was unreachable, so no real experiment ran.
+Done: tool and synthetic tests; parity with analyzeMacro() and a product report on synthetic data; analysis of historical reports.
+Next: owner supplies the verified archive or runs the DEVELOPMENT.md commands on both cases, Sample 2 first.
+
 ## MM-019 — Report comparator, local regression runner and reference evaluator
-Status: Review
+Status: Done (PR #16, merge d339f9f)
 Base branch / SHA: main at 26c9412e20cf56644bc436e2f1ed7f7041d64044
 Actual checkout branch: main (fresh clone of the owner's bundle; changes uncommitted; no branch created)
 Recommended branch: feature/mm-019-local-regression
