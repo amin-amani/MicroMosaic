@@ -287,7 +287,10 @@ if mode == 'fail':
     print('boom', file=sys.stderr)
     sys.exit(3)
 if mode == 'mutate':
-    next(Path(value('--macros')).iterdir()).write_bytes(b'changed')
+    image_extensions = {'.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp', '.webp'}
+    macro = next(p for p in Path(value('--macros')).iterdir()
+                 if p.is_file() and p.suffix.lower() in image_extensions)
+    macro.write_bytes(b'changed')
 if mode != 'silent':
     out = Path(value('--output'))
     out.mkdir(parents=True)
