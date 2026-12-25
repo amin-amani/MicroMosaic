@@ -1,5 +1,11 @@
 # AIFlow برای MicroMosaic
 
+## CLI ویندوز بدون نصب Python
+
+از اجرای موفق **Windows executables** در GitHub Actions، بستهٔ `micromosaic-aiflow-windows-x64` را دانلود و استخراج کن. در PowerShell، `./aiflow-install.exe C:/path/to/MicroMosaic` را اجرا کن تا CLI در checkout موجود نصب شود. سپس از ریشهٔ مخزن `./AIFlow/bin/aiflow.exe status` یا `./AIFlow/bin/aiflow.exe validate ../MicroMosaic-MM-023.zip` را اجرا کن. برای فرمان‌های وابسته به مخزن، Git باید در `PATH` باشد. نصب‌کننده EXE موجود را بازنویسی نمی‌کند؛ برای ارتقا آن را پس از بررسی دستی جایگزین کن.
+
+این EXE جایگزین CLI پایتون است، نه wrapper تحویل هدایت‌شدهٔ پایین؛ آن wrapper همچنان Bash و Python می‌خواهد. تست‌های CI فقط روی Ubuntu هستند؛ job ویندوز فقط بسته‌بندی می‌کند.
+
 پوشه AIFlow را کنار AGENTS.md بگذار. از ریشه پروژه با Git 2.31+ و Python 3.9+ اجرا کن. `check-update` و ارتباط با ریموت آنلاین به شبکه نیاز دارند.
 
 برای ZIPهای بعدی پس از بررسی منبع و پچ، از ریشه پروژه اجرا کن:

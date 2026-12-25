@@ -8,16 +8,17 @@ from pathlib import Path
 from tempfile import mkdtemp
 from zipfile import ZipFile, ZIP_DEFLATED
 
-flow = Path(__file__).resolve().parents[1]
+entrypoint = Path(sys.executable if getattr(sys, 'frozen', False) else __file__)
+flow = entrypoint.resolve().parents[1]
 root = flow.parent
 
 def git(*args):
     return sp.check_output(['git', *args], cwd=root).decode(errors='replace').strip()
 
 def context():
-    parts = ['# MicroMosaic | Start here', (flow/'WORKFLOW.md').read_text()]
+    parts = ['# MicroMosaic | Start here', (flow/'WORKFLOW.md').read_text(encoding='utf-8')]
     for name in ['AGENTS.md', 'AIFlow/HANDOFF.md', 'AIFlow/TASKS.md']:
-        parts += ['\n---\n## ' + name, (root/name).read_text()]
+        parts += ['\n---\n## ' + name, (root/name).read_text(encoding='utf-8')]
     for label, args in [('HEAD', ['rev-parse','HEAD']), ('Branch / status', ['status','-sb']), ('Recent history', ['log','-5','--oneline']), ('Tracked changes vs HEAD', ['diff','--stat','HEAD'])]:
         parts += ['## '+label, '```\n'+git(*args)+'\n```']
     return '\n\n'.join(parts)+'\n'
@@ -65,14 +66,14 @@ if a.command in ('check-patch', 'validate'):
     raise SystemExit(0)
 if a.delivery: p.error('Unexpected file argument')
 if a.command == 'status':
-    print(git('status','-sb'), git('log','-1','--oneline'), (flow/'HANDOFF.md').read_text(), sep='\n')
+    print(git('status','-sb'), git('log','-1','--oneline'), (flow/'HANDOFF.md').read_text(encoding='utf-8'), sep='\n')
 elif a.command == 'verify':
     if not (root/'build/CTestTestfile.cmake').exists(): p.error('Configure and build first; see AGENTS.md')
     sp.run(['ctest','--test-dir','build','--output-on-failure','--no-tests=error'], cwd=root, check=True)
 else:
     out = Path(mkdtemp(prefix='aiflow-'))
     doc = out/'AI_CONTEXT.md'
-    doc.write_text(context())
+    doc.write_text(context(), encoding='utf-8')
     if a.command == 'context': print(doc)
     else:
         archive = out/'MicroMosaic-context.zip'

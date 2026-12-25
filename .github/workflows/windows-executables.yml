@@ -1,0 +1,37 @@
+name: Windows executables
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build AIFlow CLI and installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install 'pyinstaller==6.17.0'
+          $build = Join-Path $env:RUNNER_TEMP 'mm-aiflow-build'
+          New-Item -ItemType Directory -Path $build | Out-Null
+          Copy-Item AIFlow/bin/aiflow "$build/entry.py"
+          python -m PyInstaller --onefile --name aiflow --paths AIFlow/bin --distpath "$build/dist" --workpath "$build/work" --specpath "$build" "$build/entry.py"
+          python -m PyInstaller --onefile --name aiflow-install --distpath "$build/dist" --workpath "$build/work" --specpath "$build" --add-data "$build/dist/aiflow.exe:." AIFlow/bin/install-windows.py
+          Get-Item "$build/dist/aiflow.exe", "$build/dist/aiflow-install.exe" | Out-Null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: micromosaic-aiflow-windows-x64
+          path: ${{ runner.temp }}/mm-aiflow-build/dist/*.exe
+          if-no-files-found: error
