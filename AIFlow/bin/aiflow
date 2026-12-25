@@ -38,7 +38,7 @@ def installed_version():
     return raw.decode('ascii').rstrip()
 
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('command', choices=['version','check-update','status','context','export','verify','check-patch','validate'])
+p.add_argument('command', choices=['version','check-update','status','context','export','verify','check-patch','validate','preflight'])
 p.add_argument('delivery', nargs='?', help='Path to a patch or delivery ZIP')
 p.add_argument('--full', action='store_true', help='Retired; never exports Git history')
 a = p.parse_args()
@@ -59,10 +59,11 @@ if a.command in ('version', 'check-update'):
         raise SystemExit('Check failed: ' + str(exc)) from None
     raise SystemExit(0)
 if Path(git('rev-parse','--show-toplevel')).resolve() != root: p.error('Place AIFlow/ in the repository root')
-if a.command in ('check-patch', 'validate'):
+if a.command in ('check-patch', 'validate', 'preflight'):
     if not a.delivery: p.error('Supply a patch or ZIP file')
+    sys.dont_write_bytecode = True
     from delivery import validate
-    validate(root, Path(a.delivery), a.command == 'validate')
+    validate(root, Path(a.delivery), a.command != 'check-patch', strict=a.command == 'preflight')
     raise SystemExit(0)
 if a.delivery: p.error('Unexpected file argument')
 if a.command == 'status':

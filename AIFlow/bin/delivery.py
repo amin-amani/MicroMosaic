@@ -43,7 +43,7 @@ def check_branches(meta, task):
         require(name != meta.get('base_branch'), 'Recommended branch equals base branch')
 
 
-def package(path, head):
+def package(path, head, strict=False):
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
         require(len(entries) == len(FILES) and set(archive.namelist()) == FILES,
@@ -62,6 +62,9 @@ def package(path, head):
     require(isinstance(meta, dict), 'Expected a manifest object')
     task = meta.get('task')
     require(isinstance(task, str) and re.fullmatch(TASK, task), 'Invalid MM task')
+    if strict:
+        require(meta.get('base_branch') == 'main', 'Expected base_branch main')
+        require('recommended_branch' in meta, 'Missing recommended_branch')
     check_branches(meta, task)
     patch = data['changes.patch']
     require(meta.get('base_commit') == head, 'Missing or mismatched base_commit')
@@ -133,14 +136,17 @@ def inspect(root, head, patch, task):
                 'Update the same MM task in TASKS.md (Review/Blocked) and HANDOFF.md')
 
 
-def validate(root, path, zipped):
+def validate(root, path, zipped, strict=False, base_ref='HEAD'):
     try:
         require(path.is_file() and 0 < path.stat().st_size <= LIMIT, 'Expected file up to 8 MiB')
-        head = sp.check_output(['git', 'rev-parse', '--verify', 'HEAD'], cwd=root).decode().strip()
-        patch, task = package(path, head) if zipped else (path.read_bytes(), None)
+        if strict:
+            require(not sp.check_output(['git', 'status', '--porcelain', '--untracked-files=all'], cwd=root),
+                    'Working tree not clean')
+        head = sp.check_output(['git', 'rev-parse', '--verify', base_ref + '^{commit}'], cwd=root).decode().strip()
+        patch, task = package(path, head, strict) if zipped else (path.read_bytes(), None)
         inspect(root, head, patch, task)
     except sp.CalledProcessError as exc:
         raise SystemExit('FAIL: Git rejected delivery: ' + ascii((exc.stderr or b'')[:500])) from None
     except (OSError, ValueError, RuntimeError, EOFError, zipfile.BadZipFile, zlib.error, sp.TimeoutExpired) as exc:
         raise SystemExit('FAIL: ' + ascii(str(exc))) from None
-    print('PASS: preflight against HEAD only; review the diff and run tests separately')
+    print('PASS: preflight against ' + head + ' only; review the diff and run tests separately')
