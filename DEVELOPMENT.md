@@ -310,6 +310,8 @@ python scripts\pcb_localization.py run --diag C:\work\pcb-diag\Release\pcb-local
 
 Outputs: `results.json` (versioned), `summary.md` (aggregate, per-image matrix, anchors per group) and `raw/` (every attempt per scale; units are map px, unavailable values are `null`).
 
+**Batch driver for both cases (MM-020-B).** `scripts/pcb_real_benchmark.py` (private, run outside the repository) verifies the reference digest against `docs/fixtures/sources.json`, checks the archive when `--archive` is given, validates map plus every macro image and both name sets against the reference *before* starting anything, then drives `pcb_localization.py run` for `macro-sample2` and `macro-sample1` (main run plus seed replicates, one thread), checks raw completeness, and packs only `summary.md`, `results.json`, `raw/*.json`, `matrix.csv` and `index.json` into `<out>.zip`; logs, images and absolute paths never enter the archive. A PowerShell wrapper (`scripts/pcb_real_benchmark.ps1`, exit-code controlled, handles paths with spaces) and a Persian step-by-step guide (`docs/fixtures/windows-benchmark-fa.md`) cover local Windows execution.
+
 One-factor variants against `baseline` (ratio 0.85, spread gate 0.04, macro SIFT 2500, map SIFT 6000 on a map capped at 3000 px, CLAHE 2.0/8x8 on map and macros, similarity, RANSAC 4000/0.999): `macro_sift_unlimited`, `ratio_075`, `clahe_off`, `clahe_clip4` (CLAHE is already part of the baseline), `affine_full` (experimental, not native acceptance; rejects reflected models and anisotropy above 4, flags above 1.15), `ransac_budget` (40000 iterations with confidence 0.99999, changed together because the lower confidence ends early), `map_sift_unlimited`, `map_full_res`.
 
 Notes:

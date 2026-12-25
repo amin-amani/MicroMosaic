@@ -1,15 +1,28 @@
 # Tasks
 
-## MM-020 — Localization benchmark and failure analysis
-Status: Blocked
+## MM-020 — Real-dataset localization benchmark execution (phase B)
+Status: Review
+Base branch / SHA: main at 5c367620be5fd9b8cfb215705c49661e43e9c9ed (PR #17 merged; live clone matched)
+Actual checkout branch: feature/mm-020b-real-benchmark (fresh local clone of the public repo; no commit, push, PR or merge)
+Recommended branch: feature/mm-020-real-benchmark
+Scope: scripts/pcb_real_benchmark.py (private offline batch driver), scripts/pcb_real_benchmark.ps1, tests/test_pcb_real_benchmark.py, CI step for the driver tests, docs/fixtures/windows-benchmark-fa.md, docs/fixtures/sources.json, AIFlow ledger and handoff.
+Non-goals: production algorithms, thresholds, defaults, report schema, OCR/CAD, stitching, MM-021 proposals.
+Fixture validation (local, 2026-12-25): reference SHA-256 2f681b858c0520651ec44c433f4a287b51dc19158492ca5b20d8a397ecd23fe2 matches sources.json; archive 22fe9dd70e8e49c31992fb40e33f6379eaedc3aeb43131eb72e47b6f22573a8c (69123557 bytes) matches sources.json (prefix verified before, full hash recorded now); map plus all 55 macro images and both name sets match the reference cases exactly.
+Environment used for the real run: OpenCV 4.10.0 (local Debian-trixie libs), gcc/g++ 14, single thread per process, one CPU.
+Done: driver adapted to the real pcb_localization/pcb_regression API; 8 synthetic driver tests (both cases, hash failure before any run, no overwrite, subprocess error, raw completeness, ZIP hygiene, archive check); PowerShell wrapper with exit-code control and quoted paths; Persian Windows guide; CI step added; fixture and reference identity verified; real benchmark executed on both cases (native + 9 variants x 3 launches, one thread, OpenCV 4.10.0 local build).
+Real-run headline (counts only; detail in private results): both cases decision_eligible=true. macro-sample2 baseline 6/16 direct, best map_sift_unlimited 11/16 (5 gains, 4 stable) and ratio_075 10/16 (4 gains, 4 stable); macro-sample1 baseline 16/39, best map_sift_unlimited 32/39 (16 gains, 11 stable), ratio_075 29/39 (13 gains, 8 stable), affine_full 27/39 (11 gains, 6 stable, experimental).
+Checks: reference digest 2f681b85 matches sources.json; archive 22fe9dd7 (69123557 bytes) matches sources.json incl. recorded full hash; map, all 55 images and both name sets match the reference cases exactly (0 wrong). Tests before: pcb_localization 17/17 with real diag binary, pcb_regression 21/21, draft driver 2/2, delivery and AIFlow tools pass. Tests after: driver 8/8, unchanged suites pass, git diff --check clean, ci.yml YAML-valid. Not run: remote Actions, Windows, OCR build, Docker.
+Next: owner reviews the delivery ZIP and private results; MM-021 only with evidence and owner approval.
+
+### MM-020 phase A — Localization benchmark and failure analysis
+Phase A status: Done (PR #17, merge 5c36762; verified against the live public repo on 2026-12-25)
 Base branch / SHA: main at d339f9f6f2f1346cd17c950ef94a7c03939460c2 (PR #16)
 Actual checkout branch: main (fresh clone of the owner's bundle; changes uncommitted; no branch created)
 Recommended branch: feature/mm-020-localization-benchmark
 Scope: tools/localization_diag (opt-in executable), scripts/pcb_localization.py, tests, CI step, DEVELOPMENT.md.
 Non-goals: production algorithms, thresholds, defaults, report schema, recovery, OCR/CAD, stitching, MM-021.
-Blocker: the fixture photos are not in the input and Google Drive was unreachable, so no real experiment ran.
+Resolution: review-fix commits 4c102b8, bf1df7c, 941b326 (invalid observations excluded) and 94b63ab (baseline replicate union for stability) merged via PR #17. The prior "Blocked" status is superseded; CI verification on GitHub remains unobserved locally.
 Done: tool and synthetic tests; parity with analyzeMacro() and a product report on synthetic data; analysis of historical reports.
-Next: owner supplies the verified archive or runs the DEVELOPMENT.md commands on both cases, Sample 2 first.
 
 ## MM-019 — Report comparator, local regression runner and reference evaluator
 Status: Done (PR #16, merge d339f9f)

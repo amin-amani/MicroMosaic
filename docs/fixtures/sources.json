@@ -1,14 +1,15 @@
 {
   "version": 1,
   "private": false,
-  "checked": "2026-12-24",
+  "checked": "2026-12-25",
   "sources": {
     "pcb-fixtures-v1": {
       "view_url": "https://drive.google.com/file/d/1gFmYzSfbDmClC4fKx8dQM0f8F6Mdc_RQ/view",
       "download_url": "https://drive.usercontent.google.com/download?export=download&confirm=t&id=1gFmYzSfbDmClC4fKx8dQM0f8F6Mdc_RQ",
       "bytes": 69123557,
-      "verification": "HTTP 206 prefix only; full integrity pending",
-      "prefix_4096_sha256": "9dd61e5696d584b6be51a80d305c48fb807921a805033424d2bd58949e910178"
+      "verification": "HTTP 206 prefix verified; full archive SHA-256 verified locally on 2026-12-25 (69123557 bytes)",
+      "prefix_4096_sha256": "9dd61e5696d584b6be51a80d305c48fb807921a805033424d2bd58949e910178",
+      "full_sha256": "22fe9dd70e8e49c31992fb40e33f6379eaedc3aeb43131eb72e47b6f22573a8c"
     },
     "pcb-layout-reference-v1": {
       "view_url": "https://drive.google.com/file/d/1EcyY8z4txhVJY11t_LCT8RAsnohn7nIC/view",
