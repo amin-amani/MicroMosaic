@@ -1,5 +1,11 @@
 # Tasks
 
+## MM-023 — Package AIFlow executables for Windows
+Status: Review
+Base: main at 33b3404a6d6793d7a97f0c818f62baa838b96b59.
+Recommended branch: feature/mm-023-windows-executables.
+Scope: build and upload Windows CLI and installer only; keep Ubuntu CI unchanged and add no macOS or Windows test jobs.
+
 ## MM-022 — Make AIFlow delivery ZIP-only
 Status: Review
 Base: main at 9d0de4043affeaabce5d0a7da948aa53eb563e6a.

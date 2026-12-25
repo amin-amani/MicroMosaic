@@ -1,5 +1,12 @@
 # MicroMosaic | Project Checkpoint
 
+Task: MM-023 — Package AIFlow executables for Windows. Status: Review.
+Base: main at 33b3404a6d6793d7a97f0c818f62baa838b96b59 (PR #19 merged).
+Actual checkout: main in a disposable clone. Proposed branch: feature/mm-023-windows-executables.
+Next: review the ZIP and check the build-only Windows artifact in hosted Actions. Ubuntu CI and the guided delivery wrapper are unchanged.
+
+## Previous delivery
+
 Task: MM-022 — ZIP-only AIFlow delivery. Status: Review.
 Base: main at 9d0de4043affeaabce5d0a7da948aa53eb563e6a (PR #18 merged).
 Actual checkout: main in a disposable local clone. Proposed branch: docs/mm-022-zip-only-delivery.
