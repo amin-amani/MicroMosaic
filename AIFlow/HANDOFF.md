@@ -1,5 +1,18 @@
 # MicroMosaic | Project Checkpoint
 
+Task / status: MM-026 — Blocked (live real-data benchmark not run).
+Status: Blocked
+Base branch / SHA: main / `47a1b59ce8f286e1e3d4517ffdd59c56281fb203` (PR #23 merged; MM-021 Done; hosted CI not verified).
+Actual checkout branch or detached HEAD: main in a fresh public clone (no commit, push, PR or merge).
+Recommended branch (proposal only): `feature/mm-026-live-staged-benchmark`.
+Applied vs proposed changes: AIFlow/TASKS.md and AIFlow/HANDOFF.md only, in changes.patch.
+Pending files / patch: MM-026.zip and private results, outside Git.
+Decisions / blockers: replay is not accepted as a substitute for live execution. Fixture images are unavailable here. MM-027 is on hold until a verified live run exists.
+Tests before / after / baseline: delivery 6, staged recovery 12 and localization 17 pass with the built diagnostic, before and after. CTest and remote CI not run. No comparison with v0.1.0: no product change.
+Next action: obtain the verified fixtures and run `scripts/pcb_staged_recovery.py live` (DEVELOPMENT.md), Sample 2 first. Do not start MM-027.
+
+## Previous checkpoints
+
 Task / status: MM-021 — Review (replay and tooling complete; live real-data measurement not run).
 Base branch / SHA: main / `1a6f8dc181fa4e591349bfd023607f24dabb5cef` (PR #22 merged; MM-025 Done).
 Actual checkout branch or detached HEAD: main in a fresh public clone (no commit, push, PR or merge).

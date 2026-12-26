@@ -1,7 +1,18 @@
 # Tasks
 
+## MM-026 — Live staged localization benchmark
+Status: Blocked
+Base branch / SHA: main / `47a1b59ce8f286e1e3d4517ffdd59c56281fb203` (PR #23 merge).
+Actual checkout branch: main in a fresh public clone; changes uncommitted, no branch created.
+Recommended branch (proposal only): `feature/mm-026-live-staged-benchmark`.
+Scope: measure the existing MM-021 diagnostic live on both real datasets. Private offline experiment; no production, tool or CI changes.
+Blocker: the fixture images were not supplied and the fixture host did not resolve. No live run was executed.
+Done: independent reproduction of the MM-021 replay; diagnostic build and synthetic tests; private local run instructions.
+Next: supply the fixture archive or run the live commands locally, then compare live results with the replays.
+
 ## MM-021 — Measure staged localization recovery
-Status: Review
+Status: Done
+Merge evidence: PR #23, main merge `47a1b59ce8f286e1e3d4517ffdd59c56281fb203` (parents `1a6f8dc` and `848bde6`); hosted CI result not verified.
 Base branch / SHA: main / `1a6f8dc181fa4e591349bfd023607f24dabb5cef` (PR #22 merge).
 Actual checkout branch: main in a fresh public clone; changes uncommitted, no branch created.
 Recommended branch (proposal only): `feature/mm-021-localization-recovery`.
