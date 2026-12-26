@@ -1,7 +1,19 @@
 # Tasks
 
-## MM-025 — Align AIFlow delivery docs and reconcile merged tasks
+## MM-021 — Measure staged localization recovery
 Status: Review
+Base branch / SHA: main / `1a6f8dc181fa4e591349bfd023607f24dabb5cef` (PR #22 merge).
+Actual checkout branch: main in a fresh public clone; changes uncommitted, no branch created.
+Recommended branch (proposal only): `feature/mm-021-localization-recovery`.
+Scope: offline diagnostic replay, opt-in live staged mode in the diagnostic tool, synthetic tests, synthetic-only CI step, usage docs.
+Non-goals: production changes, thresholds, defaults, output schema, `src/`, deployment, stitching acceptance.
+Done: audit and replay of the supplied private results (kept private); synthetic verification of both modes.
+Not done: live measurement on real photos (fixtures not supplied), Windows build, hosted CI.
+Next: owner reviews the patch and private results, then runs `live` on the verified fixtures before any placement-level trial.
+
+## MM-025 — Align AIFlow delivery docs and reconcile merged tasks
+Status: Done
+Merge evidence: PR #22, main merge `1a6f8dc181fa4e591349bfd023607f24dabb5cef` (parents `8a17507` and `3f1d224`); hosted CI result not verified.
 Base branch / SHA: main / `8a17507ebef0abee9defceed4fa7a01a93ea7fd6`.
 Actual checkout branch: main in an isolated clone.
 Recommended branch (proposal only): `docs/mm-025-delivery-contract`.

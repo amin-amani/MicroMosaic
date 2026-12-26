@@ -10,6 +10,8 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <map>
+#include <set>
 #include <sstream>
 
 using namespace pcb;
@@ -168,7 +170,7 @@ MapData loadMapFor(const Options& o, const Params& p) {
   return m;
 }
 
-struct Macro { bool direct = false; int inliers = 0; double rms = NA; std::string note = "no_candidate"; };
+struct Macro { bool direct = false; int inliers = 0; double rms = NA; std::string note = "no_candidate"; Aff T = identity(); };
 
 std::string affJson(const Aff& T) {
   std::string s = "[";
@@ -273,6 +275,7 @@ Macro trace(const cv::Mat& img, const MapData& map, const Options& o, const Para
     ++index;
   }
   best.direct = best.inliers > 0;
+  best.T = bestT;
   if (best.direct) best.note = "ok";
   Shape s = best.direct ? shapeOf(bestT) : Shape();
   out << ",\"winner\":" << (best.direct ? std::to_string(bestIndex) : std::string("null"))
@@ -282,6 +285,90 @@ Macro trace(const cv::Mat& img, const MapData& map, const Options& o, const Para
   for (size_t i = 0; i < attempts.size(); ++i) out << (i ? "," : "") << attempts[i];
   out << "]";
   return best;
+}
+
+// ------------------------------------------------------------------------------------------- staged (MM-021)
+long peakRssKb() {  // Linux only; -1 where unavailable
+  std::ifstream in("/proc/self/status");
+  for (std::string line; std::getline(in, line);)
+    if (line.rfind("VmHWM:", 0) == 0) return std::stol(line.substr(6));
+  return -1;
+}
+
+double msSince(std::chrono::steady_clock::time_point t) {
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
+}
+
+// Ordered fallback in one process: the next stage runs only after a valid miss. A stage that throws ends
+// the image as invalid. Map features are prepared on first use and shared by stages with equal settings.
+void runStaged(const Options& o, const std::vector<std::string>& route, const std::vector<std::string>& files,
+               long long seed, const std::string& outPath, std::chrono::steady_clock::time_point started) {
+  std::map<std::string, MapData> maps;
+  std::ostringstream body, preparations;
+  int mapWidth = 0, mapHeight = 0;
+  auto mapFor = [&](const Params& p) -> const MapData& {
+    const std::string key = num(p.mapSift) + "/" + num(p.mapCap) + "/" + num(p.claheClip);
+    auto found = maps.find(key);
+    if (found != maps.end()) return found->second;
+    auto t0 = std::chrono::steady_clock::now();
+    MapData m = loadMapFor(o, p);
+    mapWidth = m.color.cols; mapHeight = m.color.rows;
+    preparations << (maps.empty() ? "" : ",") << "{\"for\":" << str(p.name) << ",\"keypoints\":" << m.kps.size()
+                 << ",\"time_ms\":" << num(msSince(t0)) << "}";
+    return maps.emplace(key, std::move(m)).first->second;
+  };
+  for (size_t i = 0; i < files.size(); ++i) {
+    auto start = std::chrono::steady_clock::now();
+    std::ostringstream stages;
+    std::string winner, error;
+    Macro result;
+    int w = 0, h = 0;
+    cv::Mat img;
+    try {
+      img = loadColor(files[i]);
+      w = img.cols; h = img.rows;
+    } catch (const std::exception& e) {
+      error = e.what();
+    }
+    for (size_t s = 0; s < route.size() && error.empty() && winner.empty(); ++s) {
+      Params p;
+      variant(route[s], p);
+      const MapData& map = mapFor(p);  // a failure here fails the whole run
+      auto t0 = std::chrono::steady_clock::now();
+      std::ostringstream unused;
+      Macro r;
+      try {
+        r = trace(img, map, o, p, unused);
+      } catch (const std::exception& e) {
+        error = e.what();
+        r = Macro();
+        r.note = "error";
+      }
+      stages << (s ? "," : "") << "{\"variant\":" << str(p.name) << ",\"direct\":" << (r.direct ? "true" : "false")
+             << ",\"inliers\":" << r.inliers << ",\"note\":" << str(r.note) << ",\"time_ms\":" << num(msSince(t0))
+             << "}";
+      if (r.direct) { winner = p.name; result = r; }
+    }
+    body << (i ? ",\n" : "\n") << "{\"name\":" << str(std::filesystem::path(files[i]).filename().string())
+         << ",\"width\":" << w << ",\"height\":" << h << ",\"direct\":" << (winner.empty() ? "false" : "true")
+         << ",\"winner_variant\":" << (winner.empty() ? std::string("null") : str(winner))
+         << ",\"inliers\":" << result.inliers << ",\"rms_map_px\":" << num(winner.empty() ? NA : result.rms)
+         << ",\"transform_macro_to_map\":" << (winner.empty() ? std::string("null") : affJson(result.T))
+         << ",\"error\":" << (error.empty() ? "null" : str(error)) << ",\"time_ms\":" << num(msSince(start))
+         << ",\"stages\":[" << stages.str() << "]}";
+  }
+  const long rss = peakRssKb();
+  std::ofstream out(outPath, std::ios::binary);
+  out << "{\"schema_version\":1,\"tool\":\"pcb-localize-diag\",\"mode\":\"staged\",\"route\":[";
+  for (size_t i = 0; i < route.size(); ++i) out << (i ? "," : "") << str(route[i]);
+  out << "],\"opencv_version\":" << str(CV_VERSION) << ",\"threads\":" << cv::getNumThreads()
+      << ",\"seed\":" << (seed < 0 ? std::string("null") : std::to_string(seed))
+      << ",\"map\":{\"width\":" << mapWidth << ",\"height\":" << mapHeight << "},\"map_preparations\":["
+      << preparations.str() << "],\"wall_ms\":" << num(msSince(started))
+      << ",\"peak_rss_kb\":" << (rss < 0 ? std::string("null") : std::to_string(rss)) << ",\"macros\":["
+      << body.str() << "\n]}\n";
+  out.close();
+  if (!out) throw UserError("cannot write " + outPath);
 }
 
 int selfTest() {
@@ -318,12 +405,14 @@ int selfTest() {
 int main(int argc, char** argv) {
   const char* usage =
       "usage: pcb-localize-diag --map FILE --macros DIR --variant NAME --out NEW_FILE [--seed N] [--threads N]\n"
+      "       pcb-localize-diag --map FILE --macros DIR --route V1[,V2...] --out NEW_FILE [--seed N] [--threads N]\n"
       "       pcb-localize-diag --self-test\n"
       "variants: native baseline macro_sift_unlimited ratio_075 clahe_off clahe_clip4 affine_full\n"
       "          ransac_budget map_sift_unlimited map_full_res\n";
   try {
+    const auto started = std::chrono::steady_clock::now();
     Options o;
-    std::string name, outPath;
+    std::string name, outPath, routeText;
     long long seed = -1;
     for (int i = 1; i < argc; ++i) {
       std::string a = argv[i];
@@ -336,13 +425,25 @@ int main(int argc, char** argv) {
       if (a == "--map") o.mapPath = value();
       else if (a == "--macros") o.macroDir = value();
       else if (a == "--variant") name = value();
+      else if (a == "--route") routeText = value();
       else if (a == "--out") outPath = value();
       else if (a == "--seed") seed = std::stoll(value());
       else if (a == "--threads") cv::setNumThreads(std::stoi(value()));
       else throw UserError("unknown argument " + a);
     }
     Params p;
-    if (o.mapPath.empty() || o.macroDir.empty() || outPath.empty() || !variant(name, p)) {
+    std::vector<std::string> route;
+    if (!routeText.empty()) {
+      std::stringstream list(routeText + ",");
+      std::set<std::string> seen;
+      for (std::string stage; std::getline(list, stage, ',');) {
+        if (stage == "native" || !variant(stage, p) || !seen.insert(stage).second)
+          throw UserError("invalid or repeated route stage: " + stage);
+        route.push_back(stage);
+      }
+      if (route.empty() || !name.empty()) throw UserError("use exactly one of --variant and --route");
+    }
+    if (o.mapPath.empty() || o.macroDir.empty() || outPath.empty() || (route.empty() && !variant(name, p))) {
       std::cerr << usage;
       return 2;
     }
@@ -350,6 +451,10 @@ int main(int argc, char** argv) {
     if (seed >= 0) cv::theRNG().state = seed == 0 ? uint64_t(1) : uint64_t(seed);
     const auto files = listImages(o.macroDir);
     if (files.empty()) throw UserError("no macro images");
+    if (!route.empty()) {
+      runStaged(o, route, files, seed, outPath, started);
+      return 0;
+    }
     auto t0 = std::chrono::steady_clock::now();
     MapData map = loadMapFor(o, p);
     double mapMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

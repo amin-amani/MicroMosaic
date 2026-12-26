@@ -323,6 +323,31 @@ Notes:
 - The reference is used for hash checks and post-estimation evaluation only; the executable cannot receive it. Its centers may be derived from an earlier automated registration, so agreement is not independent ground truth.
 - The group table applies only the count rule (2 anchors, or 1 with 30 inliers) to the groups of one report. It does not test consistency or predict placement.
 
+### Staged localization recovery (MM-021)
+
+Question: does ordered fallback (`baseline`, then `ratio_075` and/or `map_sift_unlimited`) recover direct localizations without overwriting baseline ones? Diagnostics only; production behavior is unchanged. All inputs and outputs are private and stay outside the repository.
+
+**Replay** reuses the standalone runs of an MM-020 results ZIP. Nothing is executed, so it cannot show staged latency or the random-number state of a real fallback.
+
+```bash
+python3 scripts/pcb_staged_recovery.py replay --results /data/private/results.zip --results-sha256 <sha256> \
+  --reference /data/private/layout.json --out /data/private/staged-replay
+```
+
+It fails closed on a wrong ZIP or reference digest, unsafe or duplicate members, a membership or digest difference from `index.json`, unexpected parameters, seeds, names or image digests, and counts that the raw data do not reproduce. A case whose traced baseline differs from `native` is ineligible. Image digests are those recorded at run time; image bytes are not rechecked.
+
+**Live** runs the same seven strategies with `pcb-localize-diag --route` in one process each, one thread, main run plus seeds 1 and 2, and times the whole process including map preparation. Peak memory is reported on Linux only. Run Sample 2 first, then Sample 1, with the same executable:
+
+```bash
+python3 scripts/pcb_staged_recovery.py live --diag /tmp/pcb-diag/pcb-localize-diag \
+  --map /data/fx/map/map.jpg --macros /data/fx/macro-sample2 --case-id sample2 \
+  --reference /data/private/layout.json --reference-case macro-sample2 --out /data/private/staged-live-sample2
+```
+
+Rules: the first valid success wins; an invalid or errored stage excludes the image and is not retried; reference centers are read only after all decisions. Stable gain means a hit in the main run and every seed, with no baseline hit in any of them. Live output also lists where real staged execution differs from a replay of its own standalone controls. Direct localization does not reseed OpenCV's RNG, so a fallback can change the results of later images.
+
+Flags in the reports (agreement within 25 map px, scale within 0.8 to 1.25 of the baseline median, reference distance over 50 or 100 px) were fixed before analysis. They are not acceptance thresholds.
+
 ### PCB fixture sources (MM-019)
 
 Links, sizes and recorded hashes are in [docs/fixtures/sources.json](docs/fixtures/sources.json):
