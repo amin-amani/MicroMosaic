@@ -1,5 +1,17 @@
 # MicroMosaic | Project Checkpoint
 
+Task / status: MM-021 — Review (replay and tooling complete; live real-data measurement not run).
+Base branch / SHA: main / `1a6f8dc181fa4e591349bfd023607f24dabb5cef` (PR #22 merged; MM-025 Done).
+Actual checkout branch or detached HEAD: main in a fresh public clone (no commit, push, PR or merge).
+Recommended branch (proposal only): `feature/mm-021-localization-recovery`.
+Applied vs proposed changes: all proposed in changes.patch: scripts/pcb_staged_recovery.py, tools/localization_diag/localize_diag.cpp (`--route`), tests/test_pcb_staged_recovery.py, CI step, DEVELOPMENT.md, ledger and handoff.
+Pending files / patch: MM-021.zip and private reports, outside Git.
+Decisions / blockers: replay and live results are kept separate; decisions are fixed before reference centers are read. Live real-data run needs the verified fixture archive.
+Tests before / after / baseline: before, on the clean base: CTest 19/19 (OCR model test skips), delivery 6, AIFlow tools, regression 21, localization 17, driver 8 and checker 12 pass. After: the same pass; staged recovery 12/12 with the built tool. No comparison with v0.1.0: no product change.
+Next action: review, then run `live` on Sample 2 and Sample 1. Do not start another task.
+
+## Previous checkpoints
+
 Task: MM-025 — Align AIFlow delivery docs and reconcile merged tasks.
 Status: Review
 Base branch / SHA: main / `8a17507ebef0abee9defceed4fa7a01a93ea7fd6`.
